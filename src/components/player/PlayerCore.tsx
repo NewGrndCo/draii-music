@@ -3,14 +3,14 @@ import { usePlayer } from '../../contexts/PlayerContext';
 import PlayerWrapper from './components/PlayerWrapper';
 import PlayerContentView from './PlayerContentView';
 import Footer from './Footer';
-import AudioController from './AudioController';
+import AudioElement from './AudioElement';
 
-const PlayerCore: React.FC = () => {
+const PlayerCore: React.FC<{ unavailable: boolean }> = ({ unavailable }) => {
   const {
     currentSong, loading, horizontalMode, gradientColor,
     lightPosition, playNextSong, playPreviousSong, openLibrary,
-    playerState, albums, nextSongs, playSong, togglePlayPause,
-    skipForward, skipBackward, setOnEndCallback
+    playerState, togglePlayPause,
+    skipForward, skipBackward
   } = usePlayer();
 
   return (
@@ -25,23 +25,18 @@ const PlayerCore: React.FC = () => {
         playPreviousSong={playPreviousSong}
         openLibrary={openLibrary}
       >
-        <PlayerContentView />
+        <PlayerContentView unavailable={unavailable} />
         <Footer />
       </PlayerWrapper>
 
-      <AudioController
+      <AudioElement
         currentSong={currentSong}
         playerState={playerState}
-        albums={albums}
-        loading={loading}
-        nextSongs={nextSongs}
-        playSong={playSong}
         togglePlayPause={togglePlayPause}
         skipForward={skipForward}
         skipBackward={skipBackward}
         playNextSong={playNextSong}
         playPreviousSong={playPreviousSong}
-        setOnEndCallback={setOnEndCallback}
       />
     </>
   );

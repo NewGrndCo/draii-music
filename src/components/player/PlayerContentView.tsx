@@ -14,9 +14,9 @@ import TrendingSongs from './TrendingSongs';
 import { useArtistProfile } from '@/hooks/useArtistProfile';
 import { useLivePresence } from '@/hooks/useLivePresence';
 
-const PlayerContentView: React.FC = () => {
+const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) => {
   const {
-    currentSong, playerState, playCount, likesCount, liked,
+    currentSong, loading, catalogError, retryCatalog, playSong, playerState, playCount, likesCount, liked,
     heartAnimation, horizontalMode, nextSongs, recentSongs,
     formatTime, toggleLike, togglePlayPause,
     toggleRepeat, playNextSong, playPreviousSong, skipForward,
@@ -36,7 +36,12 @@ const PlayerContentView: React.FC = () => {
   } : undefined);
 
   if (!currentSong) {
-    return <div className="text-foreground text-center p-4">Loading music...</div>;
+    return <div className="space-y-3 text-center p-4 text-white">
+      <p role="status">{loading ? 'Loading music…' : catalogError ? 'The music catalog could not be loaded.' :
+        unavailable ? 'This shared link is unavailable.' : 'No recordings are available yet.'}</p>
+      {catalogError && <button className="underline" onClick={retryCatalog}>Retry catalog</button>}
+      {!loading && !catalogError && unavailable && <a className="underline" href="/">Back to catalog</a>}
+    </div>;
   }
 
   const rawOrder = profile?.frontend_sections?.length
@@ -96,6 +101,12 @@ const PlayerContentView: React.FC = () => {
         likesCount={likesCount}
       />
 
+      {playerState.playbackError && <div role="alert" className="flex flex-wrap justify-center gap-3 rounded-xl bg-white/10 p-3 text-sm text-white">
+        <span>This track could not be played.</span>
+        <button className="underline" onClick={() => playSong(currentSong)}>Retry</button>
+        {albums.some(album => album.songs.some(song => song.id !== currentSong.id)) && <button className="underline" onClick={playNextSong}>Next</button>}
+      </div>}
+      {!playerState.playbackError && !playerState.isReady && <p role="status" className="text-center text-xs text-white/70">{playerState.isPlaying ? 'Buffering audio…' : 'Loading audio…'}</p>}
       <ProgressBar
         currentTime={playerState.currentTime}
         duration={playerState.duration}

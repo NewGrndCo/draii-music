@@ -25,7 +25,7 @@ const AudioElement: React.FC<AudioElementProps> = ({
 }) => {
   // Memoize media metadata to prevent recreation
   const mediaMetadata = useMemo(() => {
-    if (!currentSong) return null;
+    if (!currentSong || typeof MediaMetadata === 'undefined') return null;
     
     return new MediaMetadata({
       title: currentSong.title,
@@ -57,30 +57,6 @@ const AudioElement: React.FC<AudioElementProps> = ({
     }
   }, [mediaMetadata, playerState.isPlaying, togglePlayPause, playNextSong, playPreviousSong, handleSeekForward, handleSeekBackward]);
   
-  // Handle autoplay with optimized event listeners
-  useEffect(() => {
-    const handleUserGesture = () => {
-      const audioElement = document.querySelector('audio');
-      if (audioElement && playerState.isPlaying && currentSong) {
-        const playPromise = audioElement.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(() => {
-            // Silently handle auto-play prevention
-          });
-        }
-      }
-    };
-    
-    // Use passive listeners for better performance
-    document.addEventListener('click', handleUserGesture, { passive: true });
-    document.addEventListener('touchstart', handleUserGesture, { passive: true });
-    
-    return () => {
-      document.removeEventListener('click', handleUserGesture);
-      document.removeEventListener('touchstart', handleUserGesture);
-    };
-  }, [currentSong?.id, playerState.isPlaying]);
-
   return null;
 };
 

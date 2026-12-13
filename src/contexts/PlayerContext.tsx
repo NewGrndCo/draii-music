@@ -12,8 +12,10 @@ interface PlayerContextValue {
   playerState: AudioPlayerState;
   albums: Album[];
   loading: boolean;
+  catalogError: string | null;
+  retryCatalog: () => void;
 
-  playSong: (song: Song) => void;
+  playSong: (song: Song, start?: boolean) => void;
   togglePlayPause: () => void;
   seekTo: (time: number) => void;
   setVolume: (volume: number) => void;
@@ -60,7 +62,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     skipForward, skipBackward, setOnEndCallback
   } = useAudio();
 
-  const { albums, loading } = useMusicLibrary();
+  const { albums, loading, error: catalogError, retry: retryCatalog } = useMusicLibrary();
 
   const playbackHandlers = usePlaybackHandlers(
     currentSong, albums, playSong, seekTo, skipForward, skipBackward
@@ -113,11 +115,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setOnEndCallback(() => {
       const id = currentSong?.id;
       if (id) supabase.functions.invoke('increment-play-count', { body: { songId: id } }).catch(() => {});
+      playbackHandlers.playNextSong();
     });
-  }, [currentSong, setOnEndCallback]);
+  }, [currentSong, setOnEndCallback, playbackHandlers.playNextSong]);
 
   const value: PlayerContextValue = {
-    currentSong, playerState, albums, loading,
+    currentSong, playerState, albums, loading, catalogError, retryCatalog,
     playSong, togglePlayPause, seekTo, setVolume,
     toggleRepeat, skipForward, skipBackward, formatTime, setOnEndCallback,
     ...playbackHandlers,

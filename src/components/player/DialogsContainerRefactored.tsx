@@ -1,35 +1,10 @@
-import React, { lazy, Suspense, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
 import { usePlayer } from '../../contexts/PlayerContext';
 
 const MusicLibrary = lazy(() => import('../MusicLibrary'));
 
 const DialogsContainer: React.FC = () => {
-  const { albums, loading, showLibrary, closeLibrary, handleSelectSong, openLibrary, libraryAlbumSlug } = usePlayer();
-  const handledRef = useRef(false);
-  const { slug } = useParams<{ slug?: string }>();
-  const navigate = useNavigate();
-
-  // Detect shared album via path segment (/:slug) or legacy ?a=<slug> query.
-  useEffect(() => {
-    if (handledRef.current || loading || !albums.length) return;
-    const params = new URLSearchParams(window.location.search);
-    const key = slug || params.get('a');
-    if (!key) return;
-    const match = albums.find((a) => a.slug === key || a.id === key);
-    if (!match) return;
-    handledRef.current = true;
-    if (match.songs?.[0]) handleSelectSong(match.songs[0]);
-    openLibrary(true, key);
-    // Clean the URL back to root without a full navigation.
-    if (params.get('a')) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('a');
-      window.history.replaceState({}, '', url);
-    }
-    if (slug) navigate('/', { replace: true });
-  }, [albums, loading, openLibrary, handleSelectSong, slug, navigate]);
-
+  const { albums, loading, showLibrary, closeLibrary, handleSelectSong, libraryAlbumSlug } = usePlayer();
   if (!showLibrary) return <></>;
 
   return (

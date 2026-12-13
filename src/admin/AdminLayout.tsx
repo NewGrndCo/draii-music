@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard, Music2, Disc3, Users, Tag, BarChart3, CalendarDays,
+  LayoutDashboard, Music2, Users, Tag, BarChart3, CalendarDays,
   ShoppingBag, Settings, LogOut, ShieldCheck, Database,
   ChevronLeft, Mail, DollarSign, Megaphone,
 } from 'lucide-react';
@@ -15,8 +15,7 @@ interface Props {
 
 const items = [
   { key: 'dashboard',   label: 'Dashboard',     icon: LayoutDashboard },
-  { key: 'songs',       label: 'Songs',         icon: Music2 },
-  { key: 'releases',    label: 'Releases',      icon: Disc3 },
+  { key: 'music',       label: 'Music',         icon: Music2 },
   { key: 'artists',     label: 'Artists',       icon: Users },
   { key: 'genres',      label: 'Genres',        icon: Tag },
   { key: 'analytics',   label: 'Analytics',     icon: BarChart3 },
@@ -126,7 +125,7 @@ const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
               <div className="min-w-0">
                 <h1 className="font-display text-base md:text-2xl font-semibold leading-tight truncate">
                   <span className="admin-gradient-text">ArtistNode&nbsp;</span>
-                  <span className="text-white/85 hidden sm:inline">&nbsp;Dashboard</span>
+                  {active === 'music' ? <span>Music</span> : <span className="text-white/85 hidden sm:inline">&nbsp;Dashboard</span>}
                 </h1>
                 <p className="text-[10px] md:text-xs text-white/50 mt-0.5 truncate">Manage every surface of draiirynell.com in real time.</p>
               </div>

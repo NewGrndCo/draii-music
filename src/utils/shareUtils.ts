@@ -16,31 +16,16 @@ export const generateAlbumShareLink = (key: string): string => {
   return `${SITE_URL}/${encodeURIComponent(key)}`;
 };
 
-// Extract shared slug from the URL path (falls back to legacy ?s= / ?a= query params).
-export const getSharedSongId = (): string | null => {
-  const seg = window.location.pathname.split('/').filter(Boolean)[0];
-  if (seg && !RESERVED_SEGMENTS.has(seg)) return decodeURIComponent(seg);
-  const q = new URLSearchParams(window.location.search);
-  return q.get('s') || q.get('a');
-};
-
-// Handle shared song playback (matches by slug or id)
-export const handleSharedSong = (
-  sharedKey: string,
-  songList: Song[],
-  playSongCallback: (song: Song) => void
-): void => {
-  if (!sharedKey || !songList?.length) return;
-  const songToPlay = songList.find(
-    (s) => (s as any).slug === sharedKey || s.id === sharedKey
-  );
-  if (songToPlay) {
-    playSongCallback(songToPlay);
-    const url = new URL(window.location.href);
-    url.searchParams.delete('s');
-    url.searchParams.delete('a');
-    window.history.replaceState({}, '', url);
+export const sharedTarget = (pathname: string, search: string) => {
+  const segment = pathname.split('/').filter(Boolean)[0];
+  if (segment && !RESERVED_SEGMENTS.has(segment)) {
+    try { return { kind: 'either', key: decodeURIComponent(segment) }; }
+    catch { return { kind: 'either', key: '' }; }
   }
+  const params = new URLSearchParams(search);
+  if (params.has('s')) return { kind: 'song', key: params.get('s') };
+  if (params.has('a')) return { kind: 'album', key: params.get('a') };
+  return null;
 };
 
 export const copyToClipboard = async (text: string): Promise<void> => {

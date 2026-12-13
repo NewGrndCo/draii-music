@@ -8,7 +8,7 @@ import RecentListensChart from '../components/RecentListensChart';
 import { Globe2, PlayCircle, Heart, Smartphone, Monitor, Loader2, Radio } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLiveListeners } from '@/hooks/useLivePresence';
-import { COUNTRY_COORDS, flagEmoji, toCountryCode } from '../lib/countries';
+import { flagEmoji, toCountryCode } from '../lib/countries';
 
 type Stats = Awaited<ReturnType<typeof adminStats>>;
 
@@ -33,7 +33,7 @@ const Analytics: React.FC = () => {
   if (loading) {
     return <div className="admin-glass rounded-2xl p-12 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>;
   }
-  if (!data || !totals) return null;
+  if (!data || !totals) return <p role="alert" className="admin-glass rounded-2xl p-6">Analytics could not be loaded. Refresh to try again.</p>;
 
   const devices = data.listens.reduce((acc: Record<string, number>, l: any) => {
     const k = l.device || 'unknown';
@@ -71,20 +71,13 @@ const Analytics: React.FC = () => {
   const focusOnListener = (l: any) => {
     const code = toCountryCode(l.country);
     const label = [l.city, l.region, code].filter(Boolean).join(', ') || 'Listener';
-    let coords: [number, number] | null = null;
-    let zoom = 4;
-    if (typeof l.latitude === 'number' && typeof l.longitude === 'number') {
-      coords = [l.longitude, l.latitude];
-      zoom = l.city ? 8 : l.region ? 6 : 4;
-    } else if (code && COUNTRY_COORDS[code]) {
-      coords = COUNTRY_COORDS[code];
-      zoom = l.city ? 6 : 4;
-    }
-    if (!coords) {
+    const { latitude, longitude } = l;
+    if (typeof latitude !== 'number' || typeof longitude !== 'number' ||
+        !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)) {
       toast.info('No coordinates available for this listener.');
       return;
     }
-    setFocus({ coords, zoom, label });
+    setFocus({ coords: [longitude, latitude], zoom: l.city ? 8 : l.region ? 6 : 4, label });
     requestAnimationFrame(() => {
       document.getElementById('analytics-geo-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });

@@ -1,3 +1,4 @@
+import { sharedTarget } from '../utils/shareUtils';
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { Button } from './ui/button';
@@ -39,24 +40,22 @@ const MailingListModal: React.FC = () => {
   const modalEnabled = profile?.mailing_modal_enabled ?? true;
   const required = profile?.mailing_required ?? false;
   const hasSeen = typeof window !== 'undefined' && !!localStorage.getItem(STORAGE_KEY);
-  // Bypass the modal entirely when arriving via a shared song link, so the song plays immediately.
-  const isSharedLink = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('s');
+  const isSharedLink = !!sharedTarget(location.pathname, location.search);
 
   useEffect(() => {
     if (!profile) return;
-    if (isSharedLink) return; // never block shared-song visits
     if (required && !hasSeen) {
       setOpen(true);
       return;
     }
-    if (modalEnabled && !hasSeen) {
+    if (modalEnabled && !hasSeen && !isSharedLink) {
       setOpen(true);
     }
   }, [profile, required, modalEnabled, hasSeen, isSharedLink]);
 
   // Keep the required gate in one place so the audio player can reject new play requests.
   useEffect(() => {
-    const blocked = required && !hasSeen && !success && !isSharedLink;
+    const blocked = required && !hasSeen && !success;
     document.body.dataset.audioSignupBlocked = String(blocked);
     document.dispatchEvent(new CustomEvent('audio-signup-gate-change', { detail: { blocked } }));
     if (blocked) {

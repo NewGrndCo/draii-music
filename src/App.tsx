@@ -1,8 +1,8 @@
 
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
-import { useAudio } from './hooks/useAudio';
+import { PlayerProvider, usePlayer } from './contexts/PlayerContext';
 import { useIsMobile } from './hooks/use-mobile';
 import { AnimationProvider } from './hooks/useAnimationContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
@@ -15,11 +15,11 @@ const MailingListModal = lazy(() => import('./components/MailingListModal'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const CampaignRedirect = lazy(() => import('./pages/CampaignRedirect'));
 
-const App = () => {
-  const { currentSong } = useAudio();
+const PublicPlayer = () => {
+  const { currentSong } = usePlayer();
   const isMobile = useIsMobile();
 
-  const home = (
+  return (
     <AppBackground currentSong={currentSong}>
       <Suspense fallback={null}><MailingListModal /></Suspense>
 
@@ -39,6 +39,14 @@ const App = () => {
     </AppBackground>
   );
 
+};
+
+const PlayerRoute = () => {
+  const { pathname, search } = useLocation();
+  return <PlayerProvider key={pathname + search}><PublicPlayer /></PlayerProvider>;
+};
+
+const App = () => {
   return (
     <ErrorBoundary>
       <AnimationProvider>
@@ -54,8 +62,8 @@ const App = () => {
                 <CampaignRedirect />
               </Suspense>
             } />
-            <Route path="/" element={home} />
-            <Route path="/:slug" element={home} />
+            <Route path="/" element={<PlayerRoute />} />
+            <Route path="/:slug" element={<PlayerRoute />} />
             <Route path="*" element={
               <Suspense fallback={<div className="min-h-screen bg-black" />}>
                 <NotFound />

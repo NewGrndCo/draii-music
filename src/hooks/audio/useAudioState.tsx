@@ -9,6 +9,8 @@ export interface AudioPlayerState {
   volume: number;
   repeat: boolean;
   isReady: boolean;
+  playbackError: boolean;
+  sourceRevision: number;
 }
 
 export const useAudioState = () => {
@@ -20,6 +22,8 @@ export const useAudioState = () => {
     volume: 1.0,
     repeat: false,
     isReady: false,
+    playbackError: false,
+    sourceRevision: 0,
   });
 
   return {

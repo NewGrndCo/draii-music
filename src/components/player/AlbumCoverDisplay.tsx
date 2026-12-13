@@ -19,7 +19,7 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
   const openCurrentRelease = useCallback(() => {
     if (!currentSong) return;
     const releases = albums.filter((album) => album.id !== 'singles-pool' && album.songs?.some((song: Song) => song.id === currentSong.id));
-    const release = releases.find((album) => album.coverArt === currentSong.coverArt) || releases[0];
+    const release = releases.find((album) => album.songs.includes(currentSong)) || releases[0];
     openLibrary(horizontalMode, release?.slug || release?.id || 'singles-pool');
   }, [albums, currentSong, horizontalMode, openLibrary]);
 

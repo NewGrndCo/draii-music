@@ -17,9 +17,10 @@ import { invalidateMusicLibraryCache } from '@/hooks/useMusicLibrary';
 import { supabase } from '@/integrations/supabase/client';
 import SmartCover from '@/components/shared/SmartCover';
 
-const Releases: React.FC = () => {
+const Releases: React.FC<{ active: boolean }> = ({ active }) => {
   const [releases, setReleases] = useState<Release[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [q, setQ] = useState('');
   const [typeFilter, setTypeFilter] = useState<ReleaseType | 'all'>('all');
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -28,14 +29,21 @@ const Releases: React.FC = () => {
   const [profileId, setProfileId] = useState<string | null>(null);
   const [savingDefault, setSavingDefault] = useState(false);
 
-  const refresh = () => {
-    setLoading(true);
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision((value) => value + 1);
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
     listTable<Release>('releases')
-      .then(setReleases)
-      .catch((e) => toast.error(e.message))
-      .finally(() => setLoading(false));
-  };
-  useEffect(refresh, []);
+      .then((rows) => {
+        if (!current) return;
+        setReleases(rows);
+        setLoadFailed(false);
+      })
+      .catch(() => { if (current) setLoadFailed(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [active, revision]);
 
   // Load artist_profile.default_cover_url so we can show & manage it here.
   useEffect(() => {
@@ -99,7 +107,7 @@ const Releases: React.FC = () => {
       <div className="admin-glass rounded-2xl p-4 flex flex-wrap items-center gap-3">
         <div>
           <h2 className="font-display text-lg font-semibold">Releases</h2>
-          <p className="text-xs text-white/50">Singles, EPs, albums, compilations, mixtapes, collaborations.</p>
+          <p className="text-xs text-white/50">Package recordings into singles, EPs, albums and other releases.</p>
         </div>
         <Button onClick={() => setCreating(true)} className="ml-auto admin-gradient-bg">
           <Plus className="h-4 w-4 mr-2" /> Create Release
@@ -134,12 +142,12 @@ const Releases: React.FC = () => {
       <div className="admin-glass rounded-2xl p-3 sticky top-12 z-10 backdrop-blur flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search releases…"
+          <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search releases" placeholder="Search releases…"
             className="pl-9 bg-white/5 border-white/10 text-white placeholder:text-white/40 h-9" />
         </div>
         <div className="flex items-center gap-1 text-xs overflow-x-auto scrollbar-hidden">
           {(['all', ...RELEASE_TYPES.map((t) => t.value)] as const).map((k) => (
-            <button key={k} onClick={() => setTypeFilter(k as any)}
+            <button key={k} aria-pressed={typeFilter === k} onClick={() => setTypeFilter(k as any)}
               className={`px-3 py-1.5 rounded-full capitalize whitespace-nowrap ${typeFilter === k ? 'admin-gradient-bg text-white' : 'bg-white/5 text-white/60 hover:text-white'}`}>
               {k}
             </button>
@@ -147,18 +155,22 @@ const Releases: React.FC = () => {
         </div>
       </div>
 
+      {loadFailed && (
+        <div role="alert" className="admin-glass rounded-2xl p-5">Could not load releases. <Button variant="ghost" onClick={refresh}>Retry</Button></div>
+      )}
       {loading ? (
-        <div className="admin-glass rounded-2xl p-12 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>
-      ) : (
+        <div role="status" aria-label="Loading releases" className="admin-glass rounded-2xl p-12 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>
+      ) : (!loadFailed || releases.length > 0) && (
         <div className="grid gap-3">
           {filtered.length === 0 && (
-            <div className="admin-glass rounded-2xl p-8 text-center text-sm text-white/45">No releases match.</div>
+            <div className="admin-glass rounded-2xl p-8 text-center text-sm text-white/45">{releases.length ? 'No releases match these filters.' : 'No releases yet.'}</div>
           )}
           {filtered.map((r) => {
             const isOpen = expanded === r.id;
             return (
               <div key={r.id} className="admin-glass rounded-2xl overflow-hidden">
-                <button onClick={() => setExpanded(isOpen ? null : r.id)} className="w-full flex items-center gap-3 p-3 hover:bg-white/[0.03] text-left">
+                <div className="flex items-center pr-2">
+                <button aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : r.id)} className="min-w-0 flex-1 flex items-center gap-3 p-3 hover:bg-white/[0.03] text-left">
                   {isOpen ? <ChevronDown className="h-4 w-4 text-white/45" /> : <ChevronRight className="h-4 w-4 text-white/45" />}
                   <SmartCover
                     src={r.cover_path ? coverUrl(r.cover_path) : null}
@@ -176,12 +188,14 @@ const Releases: React.FC = () => {
                     </div>
                     <div className="text-[11px] text-white/50 truncate">{r.primary_artist}</div>
                   </div>
-                  <button onClick={(e) => { e.stopPropagation(); removeRelease(r.id); }} className="p-1.5 text-rose-300/70 hover:text-rose-200 ml-auto">
+                  </button>
+                  <button aria-label={`Delete ${r.title}`} onClick={() => removeRelease(r.id)} className="p-1.5 text-rose-300/70 hover:text-rose-200 ml-auto">
                     <Trash2 className="h-4 w-4" />
                   </button>
-                </button>
+                </div>
                 {isOpen && (
                   <ReleaseEditor
+                    active={active}
                     release={r}
                     onSaved={(u) => setReleases((p) => p.map((x) => x.id === u.id ? { ...x, ...u } : x))}
                   />
@@ -246,7 +260,7 @@ const CreateReleaseDialog: React.FC<{ onClose: () => void; onCreated: (r: Releas
   );
 };
 
-const ReleaseEditor: React.FC<{ release: Release; onSaved: (u: Release) => void }> = ({ release, onSaved }) => {
+const ReleaseEditor: React.FC<{ active: boolean; release: Release; onSaved: (u: Release) => void }> = ({ active, release, onSaved }) => {
   const [draft, setDraft] = useState<Release>(release);
   useEffect(() => setDraft(release), [release.id]);
   const [saving, setSaving] = useState(false);
@@ -338,7 +352,7 @@ const ReleaseEditor: React.FC<{ release: Release; onSaved: (u: Release) => void 
       </div>
 
       {/* Track list */}
-      <TrackList releaseId={release.id} primaryArtist={draft.primary_artist} />
+      {active && <TrackList releaseId={release.id} primaryArtist={draft.primary_artist} />}
     </div>
   );
 };
@@ -409,7 +423,7 @@ const TrackList: React.FC<{ releaseId: string; primaryArtist: string }> = ({ rel
       <div className="flex items-center justify-between">
         <h3 className="font-display text-sm font-semibold">Tracks <span className="text-white/40">({tracks.length})</span></h3>
         <Button size="sm" variant="ghost" onClick={() => setPicker(true)} className="text-purple-300 hover:text-purple-200">
-          <Plus className="h-3.5 w-3.5 mr-1" /> Add Song
+          <Plus className="h-3.5 w-3.5 mr-1" /> Choose existing songs
         </Button>
       </div>
       {loading ? (

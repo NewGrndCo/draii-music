@@ -24,16 +24,14 @@ export const usePlayerControls = (
     });
   }, [audioRef, setPlayerState]);
   
-  const playSong = useCallback((song: Song) => {
-    const canStartPlayback = navigator.userActivation?.hasBeenActive ?? true;
+  const playSong = useCallback((song: Song, start = true) => {
     setCurrentSong(song);
     setPlayerState(prev => ({
-      ...prev,
-      isPlaying: canStartPlayback,
-      isReady: false // Reset ready state when starting new song
+      ...prev, isPlaying: start, currentTime: 0, duration: 0,
+      isReady: false, playbackError: false, sourceRevision: prev.sourceRevision + 1
     }));
   }, [setCurrentSong, setPlayerState]);
-  
+
   const togglePlayPause = useCallback(() => {
     if (!currentSong) return;
 
@@ -53,7 +51,7 @@ export const usePlayerControls = (
   }, [currentSong, setPlayerState, playerState.isPlaying, playerState.isReady]);
   
   const seekTo = useCallback((time: number) => {
-    if (audioRef.current) {
+    if (audioRef.current && Number.isFinite(time) && audioRef.current.readyState > 0) {
       audioRef.current.currentTime = time;
       setPlayerState(prev => ({
         ...prev,

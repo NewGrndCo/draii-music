@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { adminStats, adminList } from '../lib/api';
+import GeographicMap from '../components/GeographicMap';
 import StatCard from '../components/StatCard';
 import {
   Music2, Heart, PlayCircle, DollarSign, CalendarDays, ShoppingBag,
@@ -73,7 +74,7 @@ const Dashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="admin-glass rounded-2xl p-12 flex items-center justify-center">
+      <div role="status" aria-label="Loading dashboard" className="admin-glass rounded-2xl p-12 flex items-center justify-center">
         <Loader2 className="h-5 w-5 animate-spin text-white/50" />
       </div>
     );
@@ -107,24 +108,35 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Stat row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3 md:gap-4">
-        <StatCard label="Live now"       value={liveListeners} icon={Radio} accent="pink" />
-        <StatCard label="Songs"          value={data.songs.length} icon={Music2} />
-        <StatCard label="Total Plays"    value={totalPlays.toLocaleString()} icon={PlayCircle} accent="blue" />
-        <StatCard label="Total Likes"    value={totalLikes.toLocaleString()} icon={Heart} accent="pink" />
-        <StatCard label="Support Fund"   value={`$${(supportFund / 100).toFixed(2)}`} icon={DollarSign} accent="purple" />
-        <StatCard label="Upcoming Shows" value={upcoming.length} icon={CalendarDays} accent="blue" />
-        <StatCard label="Active Merch"   value={activeMerch.length} icon={ShoppingBag} accent="pink" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <StatCard label="Total plays" value={totalPlays.toLocaleString()} icon={PlayCircle} accent="blue" />
+        <StatCard label="Total likes" value={totalLikes.toLocaleString()} icon={Heart} accent="pink" />
+        <StatCard label="Live now" value={liveListeners} icon={Radio} accent="purple" />
+        <StatCard label="Songs" value={data.songs.length} icon={Music2} />
       </div>
 
-      {/* Recent listens spark */}
-      <div className="admin-glass rounded-2xl p-3 md:p-5 md:p-6">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-display text-base font-semibold">Recent listens (24h)</h3>
-          <span className="text-xs text-white/50">{recentListens.toLocaleString()} captured</span>
-        </div>
-        <ListensSpark listens={data.listens} />
+      <dl className="admin-glass rounded-2xl grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10 px-3 py-2">
+        {[
+          { label: 'Support fund', value: `$${(supportFund / 100).toFixed(2)}`, icon: DollarSign },
+          { label: 'Upcoming shows', value: upcoming.length, icon: CalendarDays },
+          { label: 'Active merch', value: activeMerch.length, icon: ShoppingBag },
+        ].map(({ label, value, icon: Icon }) => (
+          <div key={label} className="flex items-center justify-between gap-2 px-3 py-2">
+            <dt className="flex items-center gap-2 text-xs text-white/70"><Icon className="h-4 w-4 text-purple-300" />{label}</dt>
+            <dd className="font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="admin-glass min-w-0 rounded-2xl p-3 md:p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-display text-base font-semibold">Recent listens (24h)</h3>
+            <span className="text-xs text-white/50">{recentListens.toLocaleString()} captured</span>
+          </div>
+          <ListensSpark listens={data.listens} />
+        </section>
+        <GeographicMap listens={data.listens} compact />
       </div>
 
       {/* Rearrangeable card grid */}
@@ -311,10 +323,11 @@ const ListensSpark: React.FC<{ listens: any[] }> = ({ listens }) => {
     const hoursAgo = Math.floor((now - t) / 3.6e6);
     if (hoursAgo >= 0 && hoursAgo < 24) buckets[23 - hoursAgo]++;
   });
-  const max = Math.max(1, ...buckets);
+  if (!buckets.some(Boolean)) return <p className="py-10 text-center text-sm text-white/55">No listens in the last 24 hours.</p>;
+  const max = Math.max(...buckets);
   return (
     <div>
-      <div className="flex items-end gap-1 h-24">
+      <div className="flex items-end gap-1 h-40">
         {buckets.map((v, i) => (
           <div
             key={i}

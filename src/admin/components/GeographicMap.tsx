@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, GeoJSON, CircleMarker, Tooltip, useMap } from 'react-leaflet';
 import { Globe2, ChevronRight, ArrowLeft } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import { COUNTRY_COORDS, flagEmoji, toCountryCode, countryName } from '../lib/countries';
+
+import worldBoundaries from '../assets/world-110m.geojson?raw';
+import type { FeatureCollection } from 'geojson';
+
+const countries: FeatureCollection = JSON.parse(worldBoundaries);
+const boundaryStyle = { color: '#81729c', weight: 0.7, fillColor: '#524963', fillOpacity: 1 };
 
 type Listen = {
   country?: string | null;
@@ -20,8 +26,9 @@ export type FocusTarget = {
 
 interface Props {
   listens: Listen[];
-  focus: FocusTarget;
-  onClearFocus: () => void;
+  compact?: boolean;
+  focus?: FocusTarget;
+  onClearFocus?: () => void;
 }
 
 type Level = 'world' | 'country' | 'region';
@@ -47,7 +54,8 @@ const groupWithCoords = <T extends { latitude?: number | null; longitude?: numbe
     if (!k) return;
     const row = (map[k] ||= { n: 0, latSum: 0, lngSum: 0, geoN: 0 });
     row.n += 1;
-    if (typeof x.latitude === 'number' && typeof x.longitude === 'number') {
+    if (typeof x.latitude === 'number' && typeof x.longitude === 'number' &&
+        Math.abs(x.latitude) <= 90 && Math.abs(x.longitude) <= 180) {
       row.latSum += x.latitude;
       row.lngSum += x.longitude;
       row.geoN += 1;
@@ -70,12 +78,17 @@ const toLeafletZoom = (rsmZoom: number) => {
 const ViewController: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
   const map = useMap();
   useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  useEffect(() => {
     map.flyTo(center, zoom, { duration: 0.8 });
   }, [map, center[0], center[1], zoom]);
   return null;
 };
 
-const GeographicMap: React.FC<Props> = ({ listens, focus, onClearFocus }) => {
+const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onClearFocus }) => {
   const [level, setLevel] = useState<Level>('world');
   const [country, setCountry] = useState<string | null>(null);
   const [region, setRegion] = useState<string | null>(null);
@@ -142,12 +155,12 @@ const GeographicMap: React.FC<Props> = ({ listens, focus, onClearFocus }) => {
         return { center: [lat, lng], zoom: 5 };
       }
     }
-    return { center: [20, 0], zoom: 2 };
-  }, [level, country, focus, regionAgg, cityAgg]);
+    return { center: [20, 0], zoom: compact ? 0 : 1 };
+  }, [level, country, focus, regionAgg, cityAgg, compact]);
 
-  const goWorld = () => { setLevel('world'); setCountry(null); setRegion(null); onClearFocus(); };
-  const goCountry = (code: string) => { setCountry(code); setRegion(null); setLevel('country'); onClearFocus(); };
-  const goRegion = (r: string) => { setRegion(r); setLevel('region'); onClearFocus(); };
+  const goWorld = () => { setLevel('world'); setCountry(null); setRegion(null); onClearFocus?.(); };
+  const goCountry = (code: string) => { setCountry(code); setRegion(null); setLevel('country'); onClearFocus?.(); };
+  const goRegion = (r: string) => { setRegion(r); setLevel('region'); onClearFocus?.(); };
 
   // Build marker list with REAL leaflet coords [lat, lng]
   type MarkerSpec = {
@@ -161,47 +174,25 @@ const GeographicMap: React.FC<Props> = ({ listens, focus, onClearFocus }) => {
     if (level === 'world') {
       return topCountries.slice(0, 50).map(([code, n]) => {
         const agg = countryAgg[code];
-        let pos: [number, number] | null = null;
-        if (agg && agg.geoN > 0) {
-          pos = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
-        } else if (COUNTRY_COORDS[code]) {
-          const [lng, lat] = COUNTRY_COORDS[code];
-          pos = [lat, lng];
-        }
-        if (!pos) return null;
+        if (!agg.geoN) return null;
+        const pos: [number, number] = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
         return { key: code, pos, label: countryName(code), n, max: maxCountry, onClick: () => goCountry(code) };
       }).filter(Boolean) as MarkerSpec[];
     }
     if (level === 'country' && country) {
-      const fallback = COUNTRY_COORDS[country];
-      return topRegions.slice(0, 30).map(([r, n], i) => {
+      return topRegions.slice(0, 30).flatMap(([r, n]) => {
         const agg = regionAgg[r];
-        let pos: [number, number];
-        if (agg && agg.geoN > 0) {
-          pos = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
-        } else if (fallback) {
-          const angle = (i / Math.max(1, topRegions.length)) * Math.PI * 2;
-          pos = [fallback[1] + Math.sin(angle) * 2, fallback[0] + Math.cos(angle) * 2];
-        } else {
-          pos = [0, 0];
-        }
-        return { key: r, pos, label: r, n, max: maxRegion, onClick: () => goRegion(r) };
+        if (!agg.geoN) return [];
+        const pos: [number, number] = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
+        return [{ key: r, pos, label: r, n, max: maxRegion, onClick: () => goRegion(r) }];
       });
     }
     if (level === 'region' && country) {
-      const fallback = COUNTRY_COORDS[country];
-      return topCities.slice(0, 50).map(([city, n], i) => {
+      return topCities.slice(0, 50).flatMap(([city, n]) => {
         const agg = cityAgg[city];
-        let pos: [number, number];
-        if (agg && agg.geoN > 0) {
-          pos = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
-        } else if (fallback) {
-          const angle = (i / Math.max(1, topCities.length)) * Math.PI * 2;
-          pos = [fallback[1] + Math.sin(angle) * 1, fallback[0] + Math.cos(angle) * 1];
-        } else {
-          pos = [0, 0];
-        }
-        return { key: city, pos, label: city, n, max: maxCity };
+        if (!agg.geoN) return [];
+        const pos: [number, number] = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
+        return [{ key: city, pos, label: city, n, max: maxCity }];
       });
     }
     return [];
@@ -228,7 +219,7 @@ const GeographicMap: React.FC<Props> = ({ listens, focus, onClearFocus }) => {
       {country && (
         <>
           <ChevronRight className="h-3 w-3" />
-          <button onClick={() => { setLevel('country'); setRegion(null); onClearFocus(); }} className="hover:text-white transition flex items-center gap-1">
+          <button onClick={() => { setLevel('country'); setRegion(null); onClearFocus?.(); }} className="hover:text-white transition flex items-center gap-1">
             <span>{flagEmoji(country)}</span>{countryName(country)}
           </button>
         </>
@@ -267,25 +258,27 @@ const GeographicMap: React.FC<Props> = ({ listens, focus, onClearFocus }) => {
         <span className="text-xs text-white/45">{Object.keys(byCountry).length} countries</span>
       </div>
 
-      <div className="mb-3">{breadcrumb}</div>
+      {(!compact || country) && <div className="mb-3">{breadcrumb}</div>}
+      {list.length > 0 && markers.length === 0 && (
+        <p role="status" className="mb-2 text-xs text-purple-200">Locations are listed below. No recorded coordinates are available for markers.</p>
+      )}
+      <div className={compact ? 'grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]' : ''}>
 
-      <div className="relative rounded-xl overflow-hidden border border-white/5" style={{ height: 460 }}>
+      <div className="relative rounded-xl overflow-hidden border border-white/5" style={{ height: compact ? 168 : 460 }}>
         <MapContainer
           center={view.center}
           zoom={view.zoom}
-          minZoom={2}
+          minZoom={0}
           maxZoom={14}
-          scrollWheelZoom
-          worldCopyJump
-          style={{ height: '100%', width: '100%', background: 'hsl(var(--admin-bg))' }}
+          scrollWheelZoom={!compact}
+          maxBounds={[[-85, -180], [85, 180]]}
+          maxBoundsViscosity={1}
+          style={{ height: '100%', width: '100%', background: '#151221' }}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          />
+          <GeoJSON data={countries} interactive={false} style={boundaryStyle} attribution="Natural Earth" />
           <ViewController center={view.center} zoom={view.zoom} />
           {markers.map((m) => {
-            const radius = 5 + (m.n / m.max) * 16;
+            const radius = (compact ? 3 : 5) + (m.n / m.max) * (compact ? 5 : 16);
             return (
               <CircleMarker
                 key={m.key}
@@ -320,13 +313,13 @@ const GeographicMap: React.FC<Props> = ({ listens, focus, onClearFocus }) => {
               : 'No data at this level yet.'}
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
+        <ul aria-label="Recorded locations" className={compact ? "space-y-1 max-h-44 overflow-auto" : "grid grid-cols-2 md:grid-cols-4 gap-2 mt-4"}>
           {list.map((row) => (
+            <li key={row.key}>
             <button
-              key={row.key}
               onClick={row.onClick}
               disabled={!row.onClick}
-              className={`flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-2 text-xs transition ${
+              className={`w-full flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-2 text-xs transition ${
                 row.onClick ? 'hover:bg-white/[0.09] cursor-pointer' : 'cursor-default'
               }`}
             >
@@ -336,9 +329,11 @@ const GeographicMap: React.FC<Props> = ({ listens, focus, onClearFocus }) => {
               </span>
               <span className="tabular-nums text-white/85 ml-2">{row.n.toLocaleString()}</span>
             </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+      </div>
     </div>
   );
 };

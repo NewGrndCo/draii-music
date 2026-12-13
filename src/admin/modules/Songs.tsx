@@ -34,23 +34,31 @@ interface SongRow {
   dsp_link: string | null;
 }
 
-const Songs: React.FC = () => {
+const Songs: React.FC<{ active: boolean }> = ({ active }) => {
   const { profile } = useArtistProfile();
   const defaultCover = profile?.default_cover_url || null;
   const [songs, setSongs] = useState<SongRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<SongRow | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
 
-  const refresh = () => {
-    setLoading(true);
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision((value) => value + 1);
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
     listTable<SongRow>('songs')
-      .then((rows) => setSongs(rows.filter((r) => !!r.file_path))) // hide legacy shells
-      .catch((e) => toast.error(e.message))
-      .finally(() => setLoading(false));
-  };
-  useEffect(refresh, []);
+      .then((rows) => {
+        if (!current) return;
+        setSongs(rows.filter((row) => !!row.file_path));
+        setLoadFailed(false);
+      })
+      .catch(() => { if (current) setLoadFailed(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [active, revision]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -80,7 +88,7 @@ const Songs: React.FC = () => {
       <div className="admin-glass rounded-2xl p-4 flex flex-wrap items-center gap-3">
         <div>
           <h2 className="font-display text-lg font-semibold">Songs</h2>
-          <p className="text-xs text-white/50">Master catalog of audio recordings. Releases are managed separately.</p>
+          <p className="text-xs text-white/50">Individual recordings with audio files. Upload one track as a single or several together as a release.</p>
         </div>
         <Button onClick={() => setUploadOpen(true)} className="ml-auto admin-gradient-bg">
           <Upload className="h-4 w-4 mr-2" /> Upload Song
@@ -94,22 +102,26 @@ const Songs: React.FC = () => {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search title or artist…"
-            className="pl-9 bg-white/5 border-white/10 text-white placeholder:text-white/40 h-9"
+            aria-label="Search songs by title or artist"
+            className="pl-9 pr-20 bg-white/5 border-white/10 text-white placeholder:text-white/40 h-9"
           />
           <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-white/45">
-            {filtered.length} / {songs.length}
+            {!loading && !loadFailed && `${filtered.length} / ${songs.length}`}
           </div>
         </div>
       </div>
 
+      {loadFailed && (
+        <div role="alert" className="admin-glass rounded-2xl p-5">Could not load songs. <Button variant="ghost" onClick={refresh}>Retry</Button></div>
+      )}
       {loading ? (
-        <div className="admin-glass rounded-2xl p-12 flex justify-center">
+        <div role="status" aria-label="Loading songs" className="admin-glass rounded-2xl p-12 flex justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-white/50" />
         </div>
-      ) : (
+      ) : (!loadFailed || songs.length > 0) && (
         <div className="admin-glass rounded-2xl overflow-hidden">
           {filtered.length === 0 ? (
-            <div className="p-8 text-center text-sm text-white/45">No songs.</div>
+            <div className="p-8 text-center text-sm text-white/45">{q.trim() ? 'No recordings match this search.' : 'No recordings with audio files yet.'}</div>
           ) : (
             <ul className="divide-y divide-white/5">
               {filtered.map((s) => {
@@ -134,10 +146,10 @@ const Songs: React.FC = () => {
                     >
                       {s.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
-                    <button onClick={() => setEdit(s)} className="p-1.5 text-white/55 hover:text-white">
+                    <button aria-label={`Edit ${s.title || 'song'}`} onClick={() => setEdit(s)} className="p-1.5 text-white/55 hover:text-white">
                       <Pencil className="h-4 w-4" />
                     </button>
-                    <button onClick={() => remove(s.id)} className="p-1.5 text-rose-300/70 hover:text-rose-200">
+                    <button aria-label={`Delete ${s.title || 'song'}`} onClick={() => remove(s.id)} className="p-1.5 text-rose-300/70 hover:text-rose-200">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </li>
@@ -212,7 +224,7 @@ const SongEditor: React.FC<{ song: SongRow; onClose: () => void; onSaved: (u: So
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl bg-black/85 border-white/10 text-white">
+      <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto bg-black/85 border-white/10 text-white">
         <DialogHeader>
           <DialogTitle>Edit Song</DialogTitle>
           <p className="text-xs text-white/50">Cover uploads auto-save. Other fields save with the Save button.</p>

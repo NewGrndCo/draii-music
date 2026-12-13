@@ -20,20 +20,12 @@ export const useMusicLibrary = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [defaultCover, setDefaultCover] = useState<string | null>(null);
-
-  const getFullImageUrl = useCallback((path?: string | null): string => {
-    if (!path) return defaultCover || 'https://images.unsplash.com/photo-1577985051167-0d49eec21977?w=500';
-    if (path.startsWith('http')) return path;
-    if (path.startsWith('/lovable-uploads')) return path;
-    // Only trust paths that live under known storage prefixes; older paths
-    // (e.g. `thumbnails/...`) point at deleted files and would 404.
-    if (path.startsWith('covers/') || path.startsWith('defaults/') || path.startsWith('release-covers/')) {
-      return `${SUPABASE_PUBLIC_BASE}/storage/v1/object/public/song-art/${path}`;
-    }
-    return defaultCover || 'https://images.unsplash.com/photo-1577985051167-0d49eec21977?w=500';
-  }, [defaultCover]);
-
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setError(null);
+    setLoading(true);
+    setAttempt(value => value + 1);
+  }, []);
 
   const formatDuration = useCallback((seconds: number): string => {
     if (!seconds || isNaN(seconds)) return '0:00';
@@ -69,7 +61,7 @@ export const useMusicLibrary = () => {
       artist: r.artist || 'Unknown Artist',
       album: overrides.album ?? '',
       duration: formatDuration(r.duration || 180),
-      coverArt: overrides.coverArt ?? getFullImageUrl(r.thumbnail_path),
+      coverArt: overrides.coverArt ?? '',
       audioSrc: r.file_path || '',
       playCount: r.play_count ?? 0,
       likesCount: r.likes_count ?? 0,
@@ -105,7 +97,6 @@ export const useMusicLibrary = () => {
             .maybeSingle(),
         ]);
 
-        if (!cancelled && profileData?.default_cover_url) setDefaultCover(profileData.default_cover_url);
         const fallback = profileData?.default_cover_url || null;
         // A path is only treated as a valid storage object if it lives under
         // a known prefix in the song-art bucket. Stale paths from prior schema
@@ -212,7 +203,7 @@ export const useMusicLibrary = () => {
 
     fetchData();
     return () => { cancelled = true; };
-  }, [formatDuration, getFullImageUrl]);
+  }, [formatDuration, attempt]);
 
-  return { albums, loading, error };
+  return { albums, loading, error, retry };
 };

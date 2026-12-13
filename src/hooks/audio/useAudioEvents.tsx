@@ -1,6 +1,5 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { toast } from 'sonner';
 import { AudioPlayerState } from './useAudioState';
 
 export const useAudioEvents = (
@@ -8,8 +7,6 @@ export const useAudioEvents = (
   setPlayerState: (stateFn: (prev: AudioPlayerState) => AudioPlayerState) => void
 ) => {
   const onEndCallback = useRef<() => void>(() => {});
-  const hasPlayedSuccessfully = useRef<boolean>(false);
-  const loadingTimeoutRef = useRef<number | null>(null);
   const repeatRef = useRef(playerState.repeat);
 
   useEffect(() => {
@@ -30,14 +27,8 @@ export const useAudioEvents = (
       const duration = audioElement.duration;
       setPlayerState(prev => ({
         ...prev,
-        duration,
-        isReady: true
+        duration
       }));
-      
-      if (loadingTimeoutRef.current) {
-        window.clearTimeout(loadingTimeoutRef.current);
-        loadingTimeoutRef.current = null;
-      }
     }
   }, [setPlayerState]);
 
@@ -54,52 +45,22 @@ export const useAudioEvents = (
   }, [setPlayerState]);
 
   const handlePlaying = useCallback(() => {
-    hasPlayedSuccessfully.current = true;
 
-    if (loadingTimeoutRef.current) {
-      window.clearTimeout(loadingTimeoutRef.current);
-      loadingTimeoutRef.current = null;
-    }
     
     setPlayerState(prev => ({ ...prev, isReady: true }));
   }, [setPlayerState]);
 
   const handleCanPlay = useCallback(() => {
     setPlayerState(prev => ({ ...prev, isReady: true }));
-    
-    if (loadingTimeoutRef.current) {
-      window.clearTimeout(loadingTimeoutRef.current);
-      loadingTimeoutRef.current = null;
-    }
   }, [setPlayerState]);
 
   const handleLoadStart = useCallback(() => {
     setPlayerState(prev => ({ ...prev, isReady: false }));
 
-    if (loadingTimeoutRef.current) {
-      window.clearTimeout(loadingTimeoutRef.current);
-    }
-
-    loadingTimeoutRef.current = window.setTimeout(() => {
-      setPlayerState(prev => ({ ...prev, isReady: true }));
-      loadingTimeoutRef.current = null;
-    }, 3000);
   }, [setPlayerState]);
 
-  const handleError = useCallback((e: Event) => {
-    console.error('Audio error:', e);
-    if (hasPlayedSuccessfully.current) {
-      toast.error('Playback issue', {
-        description: 'Try another song',
-        duration: 1500
-      });
-    }
-    setPlayerState(prev => ({ ...prev, isReady: true, isPlaying: false }));
-    
-    if (loadingTimeoutRef.current) {
-      window.clearTimeout(loadingTimeoutRef.current);
-      loadingTimeoutRef.current = null;
-    }
+  const handleError = useCallback(() => {
+    setPlayerState(prev => ({ ...prev, playbackError: true, isReady: false, isPlaying: false }));
   }, [setPlayerState]);
 
   const setOnEndCallback = useCallback((callback: () => void) => {
@@ -115,8 +76,7 @@ export const useAudioEvents = (
     handleLoadStart,
     handleError,
     setOnEndCallback,
-    loadingTimeoutRef,
-    hasPlayedSuccessfully
+
   }), [
     updateProgress,
     updateDuration,
