@@ -10,6 +10,7 @@ export const useAudio = () => {
     currentSong,
     playerState,
     audioRef,
+    applyPlaybackIntent,
     setCurrentSong,
     setPlayerState,
     setOnEndCallback
@@ -19,12 +20,14 @@ export const useAudio = () => {
     toggleRepeat,
     playSong,
     togglePlayPause,
+    requestPlayback,
     seekTo,
     setVolume
   } = usePlayerControls(
     currentSong,
     playerState,
     audioRef,
+    applyPlaybackIntent,
     setCurrentSong,
     setPlayerState
   );
@@ -42,6 +45,7 @@ export const useAudio = () => {
     playerState,
     playSong,
     togglePlayPause,
+    requestPlayback,
     seekTo,
     setVolume,
     formatTime,
@@ -54,6 +58,7 @@ export const useAudio = () => {
     playerState,
     playSong,
     togglePlayPause,
+    requestPlayback,
     seekTo,
     setVolume,
     formatTime,

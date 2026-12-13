@@ -1,3 +1,5 @@
 The admin basemap uses Natural Earth 1:110m Admin 0 Countries, version 5.1.2. The bundled GeoJSON retains all country polygon rings, drops attributes and rounds coordinates to three decimal places.
 
 [Versioned source](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_admin_0_countries.geojson) · [Public-domain terms](https://www.naturalearthdata.com/about/terms-of-use/)
+
+`country-label-points.json` and `region-label-points.json` are reduced public-domain Natural Earth v5.1.2 tables from [Admin 0 countries](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/) (LABEL_Y/LABEL_X) and [Admin 1 states/provinces](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-1-states-provinces/) (latitude/longitude), respectively. They contain names/aliases and representative map positions rounded to four decimals; they never contain listener data. Missing and ambiguous labels intentionally produce no fallback marker. Source files are in the `geojson/` directory of [the Natural Earth release](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson).

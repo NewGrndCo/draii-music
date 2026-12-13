@@ -8,7 +8,8 @@ import RecentListensChart from '../components/RecentListensChart';
 import { Globe2, PlayCircle, Heart, Smartphone, Monitor, Loader2, Radio } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLiveListeners } from '@/hooks/useLivePresence';
-import { flagEmoji, toCountryCode } from '../lib/countries';
+import { countryName, flagEmoji, toCountryCode } from '../lib/countries';
+import { countryPoint, regionPoint } from '../lib/geography';
 
 type Stats = Awaited<ReturnType<typeof adminStats>>;
 
@@ -67,17 +68,17 @@ const Analytics: React.FC = () => {
   const trend = Object.values(days);
   const trendMax = Math.max(1, ...trend);
 
-  // Click a live listener → focus the map on their location
-  const focusOnListener = (l: any) => {
+  // Presence reports place names, not coordinates. Use broad area references only.
+  const focusOnListener = (l: typeof liveListeners[number]) => {
     const code = toCountryCode(l.country);
-    const label = [l.city, l.region, code].filter(Boolean).join(', ') || 'Listener';
-    const { latitude, longitude } = l;
-    if (typeof latitude !== 'number' || typeof longitude !== 'number' ||
-        !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)) {
-      toast.info('No coordinates available for this listener.');
+    const broadRegion = code && l.region ? regionPoint(code, l.region) : null;
+    const point = broadRegion ?? (code ? countryPoint(code) : null);
+    if (!point) {
+      toast.info('No map location is available for this listener.');
       return;
     }
-    setFocus({ coords: [longitude, latitude], zoom: l.city ? 8 : l.region ? 6 : 4, label });
+    const label = [broadRegion && l.region, code && countryName(code)].filter(Boolean).join(', ') || 'Live listener area';
+    setFocus({ coords: [point[1], point[0]], zoom: broadRegion ? 6 : 4, label, aggregate: true });
     requestAnimationFrame(() => {
       document.getElementById('analytics-geo-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -89,7 +90,7 @@ const Analytics: React.FC = () => {
         <StatCard label="Total Plays" value={totals.totalPlays.toLocaleString()} icon={PlayCircle} accent="blue" />
         <StatCard label="Total Likes" value={totals.totalLikes.toLocaleString()} icon={Heart} accent="pink" />
         <StatCard label="Live Now" value={liveCount} hint="connected" icon={Radio} accent="purple" />
-        <StatCard label="Listens (5k cap)" value={data.listens.length.toLocaleString()} icon={Globe2} accent="blue" />
+        <StatCard label="Loaded listen events" value={data.listens.length.toLocaleString()} hint="up to 5,000" icon={Globe2} accent="blue" />
       </div>
 
       <div className="admin-glass rounded-2xl p-3 md:p-5">
@@ -99,7 +100,7 @@ const Analytics: React.FC = () => {
             Live listeners
             <span className="ml-1 inline-flex h-2 w-2 rounded-full bg-pink-400 animate-pulse" />
           </h3>
-          <span className="text-xs text-white/45">{liveCount} connected · click to locate on map</span>
+          <span className="text-xs text-white/45">{liveCount} connected · select to view area</span>
         </div>
         {liveCount === 0 ? (
           <div className="text-sm text-white/45 py-6 text-center">No active listeners right now.</div>

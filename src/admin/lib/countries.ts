@@ -1,3 +1,5 @@
+import { referenceCountryCode, referenceCountryName } from './geography';
+
 // ISO-3166 alpha-2 helpers used by the Analytics map.
 
 // Approximate centroids for common ISO-3166 alpha-2 codes (longitude, latitude)
@@ -47,9 +49,13 @@ export const toCountryCode = (raw?: string | null): string | null => {
   if (!raw) return null;
   const t = raw.trim();
   if (!t) return null;
-  if (t.length === 2 && /^[A-Za-z]{2}$/.test(t)) return t.toUpperCase();
+  if (/^[A-Za-z]{2}$/.test(t)) {
+    const code = t.toUpperCase();
+    if (code === 'UK') return 'GB';
+    return code !== 'XX' && code !== 'ZZ' ? code : null;
+  }
   const k = t.toLowerCase();
-  return NAME_TO_CODE[k] || null;
+  return Object.prototype.hasOwnProperty.call(NAME_TO_CODE, k) ? NAME_TO_CODE[k] : referenceCountryCode(t);
 };
 
 // Convert ISO-2 code to a flag emoji (regional indicator symbols).
@@ -70,5 +76,6 @@ const CODE_TO_NAME: Record<string, string> = Object.entries(NAME_TO_CODE).reduce
 
 export const countryName = (code?: string | null): string => {
   if (!code) return 'Unknown';
-  return CODE_TO_NAME[code.toUpperCase()] || code.toUpperCase();
+  const upper = code.toUpperCase();
+  return CODE_TO_NAME[upper] || referenceCountryName(upper) || upper;
 };

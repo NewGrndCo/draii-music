@@ -15,7 +15,7 @@ export const useAudioPlayer = () => {
 
   const eventHandlers = useAudioEvents(playerState, setPlayerState);
   
-  const { audioRef } = useAudioElement(
+  const { audioRef, applyPlaybackIntent } = useAudioElement(
     currentSong,
     playerState,
     setPlayerState,
@@ -26,6 +26,7 @@ export const useAudioPlayer = () => {
     currentSong,
     playerState,
     audioRef,
+    applyPlaybackIntent,
     setCurrentSong,
     setPlayerState,
     setOnEndCallback: eventHandlers.setOnEndCallback

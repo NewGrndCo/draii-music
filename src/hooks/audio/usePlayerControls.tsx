@@ -8,6 +8,7 @@ export const usePlayerControls = (
   currentSong: Song | null,
   playerState: AudioPlayerState,
   audioRef: React.RefObject<HTMLAudioElement>,
+  applyPlaybackIntent: (playing: boolean) => void,
   setCurrentSong: (song: Song) => void,
   setPlayerState: (stateFn: (prev: AudioPlayerState) => AudioPlayerState) => void
 ) => {
@@ -27,28 +28,26 @@ export const usePlayerControls = (
   const playSong = useCallback((song: Song, start = true) => {
     setCurrentSong(song);
     setPlayerState(prev => ({
-      ...prev, isPlaying: start, currentTime: 0, duration: 0,
+      ...prev, isPlaying: start, hasStartedPlayback: false, currentTime: 0, duration: 0,
       isReady: false, playbackError: false, sourceRevision: prev.sourceRevision + 1
     }));
   }, [setCurrentSong, setPlayerState]);
 
-  const togglePlayPause = useCallback(() => {
-    if (!currentSong) return;
+  const requestPlayback = useCallback((playing: boolean) => {
+    if (!currentSong || (playing && document.body.dataset.audioSignupBlocked === 'true')) return;
+    if (playing && playerState.playbackError) {
+      playSong(currentSong);
+      return;
+    }
+    setPlayerState(prev => ({ ...prev, isPlaying: playing }));
+    // Invoke native play() in the actual tap/click, not in a later React effect.
+    // Safari can reject a deferred call even when it originated from a button.
+    applyPlaybackIntent(playing);
+  }, [currentSong, playerState.playbackError, playSong, applyPlaybackIntent, setPlayerState]);
 
-    setPlayerState(prev => {
-      const newIsPlaying = !prev.isPlaying;
-      
-      // Update media session playback state
-      if ('mediaSession' in navigator) {
-        navigator.mediaSession.playbackState = newIsPlaying ? 'playing' : 'paused';
-      }
-      
-      return {
-        ...prev,
-        isPlaying: newIsPlaying
-      };
-    });
-  }, [currentSong, setPlayerState, playerState.isPlaying, playerState.isReady]);
+  const togglePlayPause = useCallback(() => {
+    requestPlayback(!playerState.isPlaying);
+  }, [requestPlayback, playerState.isPlaying]);
   
   const seekTo = useCallback((time: number) => {
     if (audioRef.current && Number.isFinite(time) && audioRef.current.readyState > 0) {
@@ -75,6 +74,7 @@ export const usePlayerControls = (
     toggleRepeat,
     playSong,
     togglePlayPause,
+    requestPlayback,
     seekTo,
     setVolume
   };

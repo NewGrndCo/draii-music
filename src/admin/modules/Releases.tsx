@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, GripVertical, X, Search, Image as ImageIcon } from 'lucide-react';
+import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, GripVertical, X, Search, Upload, Image as ImageIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -16,6 +16,7 @@ import { adminCall, adminUploadFile } from '../lib/api';
 import { invalidateMusicLibraryCache } from '@/hooks/useMusicLibrary';
 import { supabase } from '@/integrations/supabase/client';
 import SmartCover from '@/components/shared/SmartCover';
+import BulkUploader from '../components/BulkUploader';
 
 const Releases: React.FC<{ active: boolean }> = ({ active }) => {
   const [releases, setReleases] = useState<Release[]>([]);
@@ -23,6 +24,8 @@ const Releases: React.FC<{ active: boolean }> = ({ active }) => {
   const [loadFailed, setLoadFailed] = useState(false);
   const [q, setQ] = useState('');
   const [typeFilter, setTypeFilter] = useState<ReleaseType | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<ReleaseStatus | 'all'>('all');
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [defaultCover, setDefaultCover] = useState<string | null>(null);
@@ -91,10 +94,11 @@ const Releases: React.FC<{ active: boolean }> = ({ active }) => {
     const needle = q.trim().toLowerCase();
     return releases.filter((r) => {
       if (typeFilter !== 'all' && r.type !== typeFilter) return false;
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
       if (needle && !(r.title.toLowerCase().includes(needle) || r.primary_artist.toLowerCase().includes(needle))) return false;
       return true;
     });
-  }, [releases, q, typeFilter]);
+  }, [releases, q, typeFilter, statusFilter]);
 
   const removeRelease = async (id: string) => {
     if (!confirm('Delete this release? Songs themselves will NOT be deleted.')) return;
@@ -109,9 +113,14 @@ const Releases: React.FC<{ active: boolean }> = ({ active }) => {
           <h2 className="font-display text-lg font-semibold">Releases</h2>
           <p className="text-xs text-white/50">Package recordings into singles, EPs, albums and other releases.</p>
         </div>
-        <Button onClick={() => setCreating(true)} className="ml-auto admin-gradient-bg">
-          <Plus className="h-4 w-4 mr-2" /> Create Release
-        </Button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => setCreating(true)} className="border border-white/10">
+            <Plus className="h-4 w-4 mr-2" /> Create from catalog
+          </Button>
+          <Button onClick={() => setUploadOpen(true)} className="admin-gradient-bg">
+            <Upload className="h-4 w-4 mr-2" /> Upload music
+          </Button>
+        </div>
       </div>
 
       <div className="admin-glass rounded-2xl p-4 flex flex-wrap items-center gap-4">
@@ -139,13 +148,13 @@ const Releases: React.FC<{ active: boolean }> = ({ active }) => {
         </div>
       </div>
 
-      <div className="admin-glass rounded-2xl p-3 sticky top-12 z-10 backdrop-blur flex flex-col md:flex-row gap-3">
-        <div className="relative flex-1">
+      <div className="admin-glass rounded-2xl p-3 flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[min(100%,13rem)]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search releases" placeholder="Search releases…"
             className="pl-9 bg-white/5 border-white/10 text-white placeholder:text-white/40 h-9" />
         </div>
-        <div className="flex items-center gap-1 text-xs overflow-x-auto scrollbar-hidden">
+        <div className="flex max-w-full items-center gap-1 text-xs overflow-x-auto scrollbar-hidden">
           {(['all', ...RELEASE_TYPES.map((t) => t.value)] as const).map((k) => (
             <button key={k} aria-pressed={typeFilter === k} onClick={() => setTypeFilter(k as any)}
               className={`px-3 py-1.5 rounded-full capitalize whitespace-nowrap ${typeFilter === k ? 'admin-gradient-bg text-white' : 'bg-white/5 text-white/60 hover:text-white'}`}>
@@ -153,6 +162,11 @@ const Releases: React.FC<{ active: boolean }> = ({ active }) => {
             </button>
           ))}
         </div>
+        <select aria-label="Filter releases by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value as typeof statusFilter)}
+          className="h-9 rounded-md border border-white/10 bg-[#211b30] px-2 text-xs text-white">
+          <option value="all">All statuses</option><option value="published">Published</option><option value="draft">Draft</option>
+          <option value="scheduled">Scheduled</option><option value="archived">Archived</option>
+        </select>
       </div>
 
       {loadFailed && (
@@ -206,6 +220,7 @@ const Releases: React.FC<{ active: boolean }> = ({ active }) => {
         </div>
       )}
 
+      {uploadOpen && <BulkUploader onClose={() => setUploadOpen(false)} onDone={() => { setUploadOpen(false); refresh(); }} />}
       {creating && <CreateReleaseDialog onClose={() => setCreating(false)} onCreated={(r) => { setReleases((p) => [r, ...p]); setCreating(false); setExpanded(r.id); }} />}
     </div>
   );
@@ -344,6 +359,9 @@ const ReleaseEditor: React.FC<{ active: boolean; release: Release; onSaved: (u: 
             {['public', 'unlisted', 'private'].map((s) => <option key={s} value={s} className="bg-black">{s}</option>)}
           </select>
         </Field>
+        <p className="rounded-lg border border-white/10 bg-white/5 p-2.5 text-xs leading-relaxed text-white/65">
+          Publishing this release won’t unhide its recordings. To publish tracks uploaded as a draft or hidden later, go to <strong className="text-white/85">Songs → Hidden</strong> and choose Show for the tracks you want public.
+        </p>
         <Field label="Description">
           <Textarea value={draft.description || ''} onChange={(e) => field('description', e.target.value)} rows={3}
             className="bg-white/5 border-white/10 text-white" />

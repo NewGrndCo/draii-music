@@ -32,6 +32,7 @@ export const useAudioElement = (
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const intent = useRef(false);
   const request = useRef(0);
+  const appliedIntent = useRef<{ audio: HTMLAudioElement; playing: boolean } | null>(null);
   const play = useCallback((audio: HTMLAudioElement) => {
     const id = ++request.current;
     if (!intent.current || audio !== audioRef.current) return;
@@ -49,6 +50,20 @@ export const useAudioElement = (
       // Media source errors advance the existing storage candidates via the error event.
     });
   }, [events, setPlayerState]);
+
+  const applyPlaybackIntent = useCallback((playing: boolean) => {
+    intent.current = playing;
+    const audio = audioRef.current;
+    if (!audio || (appliedIntent.current?.audio === audio && appliedIntent.current.playing === playing)) return;
+    appliedIntent.current = { audio, playing };
+    if (playing) {
+      audio.preload = 'auto';
+      play(audio);
+    } else {
+      request.current++;
+      audio.pause();
+    }
+  }, [play]);
 
   useEffect(() => {
     if (!currentSong) return;
@@ -119,23 +134,17 @@ export const useAudioElement = (
   }, [currentSong, playerState.sourceRevision, playerState.volume, playerState.repeat]);
 
   useEffect(() => {
-    const audio = audioRef.current;
-    intent.current = playerState.isPlaying;
-    if (!audio) return;
-    if (intent.current) { audio.preload = 'auto'; play(audio); }
-    else { request.current++; audio.pause(); }
-  }, [currentSong, playerState.sourceRevision, playerState.isPlaying, play]);
+    applyPlaybackIntent(playerState.isPlaying);
+  }, [currentSong, playerState.sourceRevision, playerState.isPlaying, applyPlaybackIntent]);
 
   useEffect(() => {
     const gate = () => {
       if (document.body.dataset.audioSignupBlocked !== 'true') return;
-      intent.current = false;
-      request.current++;
-      audioRef.current?.pause();
+      applyPlaybackIntent(false);
       setPlayerState(prev => ({ ...prev, isPlaying: false }));
     };
     document.addEventListener('audio-signup-gate-change', gate);
     return () => document.removeEventListener('audio-signup-gate-change', gate);
-  }, [setPlayerState]);
-  return { audioRef };
+  }, [applyPlaybackIntent, setPlayerState]);
+  return { audioRef, applyPlaybackIntent };
 };

@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { adminList, adminInsert, adminUpdate, adminDelete } from '../lib/api';
-import { Loader2, Plus, Trash2, MapPin, ExternalLink, CalendarDays } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarDays, ExternalLink, Loader2, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { CollectionField, CollectionState, FilterBar } from '../components/CollectionPanel';
+import { actionStyle, errorMessage, inputStyle, outlineStyle, webUrl } from '../lib/collection';
+import { adminList, adminInsert, adminUpdate, adminDelete } from '../lib/api';
 import { toast } from 'sonner';
 
 interface EventRow {
@@ -13,113 +16,149 @@ interface EventRow {
   event_time: string | null;
   location: string | null;
   ticket_url: string | null;
-  cover_image: string | null;
   status: 'active' | 'expired';
 }
+type EventFilter = 'upcoming' | 'past' | 'hidden' | 'all';
+const newEvent = { title: '', event_date: '', event_time: '', location: '', ticket_url: '', status: 'active' as EventRow['status'] };
 
-const Events: React.FC = () => {
+function dateLabel(date: string, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+}
+
+export default function Events() {
   const [rows, setRows] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [draft, setDraft] = useState({ title: '', event_date: '', event_time: '', location: '', ticket_url: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<EventFilter>('upcoming');
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState<EventRow | 'new' | null>(null);
+  const [draft, setDraft] = useState(newEvent);
+  const [busy, setBusy] = useState(false);
 
   const refresh = () => {
     setLoading(true);
-    adminList<EventRow>('events').then(setRows).catch((e) => toast.error(e.message)).finally(() => setLoading(false));
+    setError(null);
+    adminList<EventRow>('events').then(setRows)
+      .catch(() => setError('Could not load events.'))
+      .finally(() => setLoading(false));
   };
   useEffect(refresh, []);
+  const today = new Date().toISOString().slice(0, 10); // Matches the public events query.
+  const group = (row: EventRow) => row.status !== 'active' ? 'hidden' : row.event_date < today ? 'past' : 'upcoming';
+  const upcoming = rows.filter((r) => group(r) === 'upcoming').sort((a, b) => a.event_date.localeCompare(b.event_date));
+  const filters = ([
+    { value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' },
+    { value: 'hidden', label: 'Hidden' }, { value: 'all', label: 'All events' },
+  ] as const).map((f) => ({ ...f, count: f.value === 'all' ? rows.length : rows.filter((row) => group(row) === f.value).length }));
+  const visible = rows.filter((row) => (filter === 'all' || group(row) === filter)
+    && `${row.title} ${row.location || ''}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => {
+      const direction = filter === 'past' ? -1 : 1;
+      return direction * (a.event_date.localeCompare(b.event_date) || (a.event_time || '').localeCompare(b.event_time || ''));
+    });
 
-  const create = async () => {
-    if (!draft.title || !draft.event_date) { toast.error('Title and date are required'); return; }
+  function edit(row: EventRow | 'new') {
+    setEditing(row);
+    setDraft(row === 'new' ? newEvent : {
+      title: row.title, event_date: row.event_date, event_time: row.event_time?.slice(0, 5) || '',
+      location: row.location || '', ticket_url: row.ticket_url || '', status: row.status,
+    });
+  }
+
+  async function save() {
+    if (!editing || busy) return;
+    if (!draft.title.trim() || !draft.event_date) { toast.error('Enter a title and date.'); return; }
+    const ticket = webUrl(draft.ticket_url);
+    if (draft.ticket_url.trim() && !ticket) { toast.error('Use a full http or https ticket URL.'); return; }
+    const payload = {
+      title: draft.title.trim(), event_date: draft.event_date, event_time: draft.event_time || null,
+      location: draft.location.trim() || null, ticket_url: ticket, status: draft.status,
+    };
+    setBusy(true);
     try {
-      const row = await adminInsert<EventRow>('events', { ...draft, status: 'active' });
-      setRows((p) => [row, ...p]);
-      setDraft({ title: '', event_date: '', event_time: '', location: '', ticket_url: '' });
-    } catch (e: any) { toast.error(e.message); }
-  };
+      const row = editing === 'new' ? await adminInsert<EventRow>('events', payload) : await adminUpdate<EventRow>('events', editing.id, payload);
+      setRows((current) => editing === 'new' ? [row, ...current] : current.map((r) => r.id === row.id ? row : r));
+      setFilter(group(row));
+      setSearch('');
+      setEditing(null);
+      toast.success(editing === 'new' ? 'Event added' : 'Event saved');
+    } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
+  }
 
-  const toggle = async (e: EventRow) => {
-    const newStatus = e.status === 'active' ? 'expired' : 'active';
+  async function remove(row: EventRow) {
+    if (busy || !confirm(`Delete “${row.title}”? This cannot be undone.`)) return;
+    setBusy(true);
     try {
-      const u = await adminUpdate<EventRow>('events', e.id, { status: newStatus });
-      setRows((p) => p.map((x) => x.id === e.id ? { ...x, ...u } : x));
-    } catch (err: any) { toast.error(err.message); }
-  };
-
-  const remove = async (id: string) => {
-    if (!confirm('Delete event?')) return;
-    try { await adminDelete('events', id); setRows((p) => p.filter((x) => x.id !== id)); }
-    catch (e: any) { toast.error(e.message); }
-  };
-
-  const upcoming = rows
-    .filter((e) => e.status === 'active')
-    .sort((a, b) => a.event_date.localeCompare(b.event_date))
-    .slice(0, 4);
+      await adminDelete('events', row.id);
+      setRows((current) => current.filter((r) => r.id !== row.id));
+      toast.success('Event deleted');
+    } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
+  }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div className="lg:col-span-2 space-y-5">
-        <div className="admin-glass rounded-2xl p-3 md:p-5">
-          <h3 className="font-display text-base font-semibold mb-3">Add an event</h3>
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
-            <Input placeholder="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="md:col-span-2 bg-white/5 border-white/10 text-white" />
-            <Input type="date" value={draft.event_date} onChange={(e) => setDraft({ ...draft, event_date: e.target.value })} className="bg-white/5 border-white/10 text-white" />
-            <Input type="time" value={draft.event_time} onChange={(e) => setDraft({ ...draft, event_time: e.target.value })} className="bg-white/5 border-white/10 text-white" />
-            <Input placeholder="Location" value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} className="bg-white/5 border-white/10 text-white" />
-            <Input placeholder="Ticket URL" value={draft.ticket_url} onChange={(e) => setDraft({ ...draft, ticket_url: e.target.value })} className="bg-white/5 border-white/10 text-white" />
+    <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(240px,0.42fr)]">
+      <section className="min-w-0 space-y-4" aria-label="Manage events">
+        <div className="admin-glass rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="text-lg font-semibold">Show calendar</h2><p className="mt-1 text-sm text-white/65">Track dates, edit ticket links, or hide a listing without deleting it.</p></div>
+            <Button className={actionStyle} onClick={() => edit('new')} disabled={loading || !!error || busy}><Plus className="mr-2 h-4 w-4" /> Add event</Button>
           </div>
-          <Button onClick={create} className="mt-3 admin-gradient-bg text-white border-0 hover:opacity-90"><Plus className="h-4 w-4 mr-1" /> Add event</Button>
+          <Input aria-label="Search events" placeholder="Search show or venue" value={search} onChange={(e) => setSearch(e.target.value)} className={inputStyle} />
+          <FilterBar<EventFilter> filters={filters} value={filter} onChange={setFilter} label="Filter events" />
         </div>
-
-        <div className="admin-glass rounded-2xl overflow-hidden">
-          {loading ? (
-            <div className="p-12 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>
-          ) : rows.length === 0 ? (
-            <div className="p-10 text-center text-white/50 text-sm">No events yet.</div>
-          ) : (
-            <div className="divide-y divide-white/5">
-              {rows.map((e) => (
-                <div key={e.id} className="p-4 flex flex-wrap items-center gap-3">
-                  <div className="flex-1 min-w-[200px]">
-                    <div className="font-medium">{e.title}</div>
-                    <div className="text-xs text-white/55 flex items-center gap-3 mt-0.5">
-                      <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" /> {new Date(e.event_date).toLocaleDateString()} {e.event_time?.slice(0, 5)}</span>
-                      {e.location && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {e.location}</span>}
-                    </div>
-                  </div>
-                  {e.ticket_url && <a href={e.ticket_url} target="_blank" className="text-xs text-purple-300 hover:text-purple-200 flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Tickets</a>}
-                  <div className="flex items-center gap-2 text-xs text-white/60">
-                    <span>{e.status === 'active' ? 'Active' : 'Expired'}</span>
-                    <Switch checked={e.status === 'active'} onCheckedChange={() => toggle(e)} />
-                  </div>
-                  <Button size="icon" variant="ghost" onClick={() => remove(e.id)} className="h-8 w-8 text-rose-300"><Trash2 className="h-4 w-4" /></Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Live preview */}
-      <div className="admin-glass-strong rounded-2xl p-3 md:p-5">
-        <div className="text-[11px] uppercase tracking-widest text-white/45">Frontend preview</div>
-        <h3 className="font-display text-base font-semibold mb-4">Upcoming events</h3>
-        {upcoming.length === 0 ? (
-          <div className="text-sm text-white/50 py-6 text-center">Nothing upcoming.</div>
-        ) : (
-          <div className="space-y-3">
-            {upcoming.map((e) => (
-              <div key={e.id} className="rounded-xl admin-gradient-soft-bg border border-white/10 p-3">
-                <div className="text-xs text-purple-200/80">{new Date(e.event_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</div>
-                <div className="font-medium mt-0.5">{e.title}</div>
-                <div className="text-xs text-white/55">{e.location}</div>
+        {loading || error || !visible.length ? <CollectionState loading={loading} error={error} empty={search.trim() ? 'No matching events.' : 'No events in this view.'} onRetry={refresh} /> :
+          <div className="admin-glass divide-y divide-white/10 rounded-2xl">
+            {visible.map((row) => <article key={row.id} className="flex flex-wrap items-center gap-3 p-4">
+              <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-purple-300/20 bg-purple-500/15">
+                <span className="text-[11px] uppercase tracking-wider text-purple-200">{dateLabel(row.event_date, { month: 'short' })}</span>
+                <span className="text-lg font-semibold leading-none">{dateLabel(row.event_date, { day: 'numeric' })}</span>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+              <div className="min-w-0 flex-[1_1_180px]"><p className="break-words font-medium">{row.title}</p>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/65">
+                  <span>{dateLabel(row.event_date, { dateStyle: 'medium' })}{row.event_time ? ` · ${row.event_time.slice(0, 5)} local` : ''}</span>
+                  {row.location && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5 shrink-0" />{row.location}</span>}
+                </div>
+              </div>
+              <span className="rounded-full border border-white/15 px-2.5 py-1 text-xs capitalize text-white/80">{group(row)}</span>
+              {webUrl(row.ticket_url) && <a href={webUrl(row.ticket_url)!} target="_blank" rel="noopener noreferrer" aria-label={`Tickets: ${row.title}`} className="inline-flex items-center gap-1 rounded-md px-2 py-2 text-sm text-purple-200 hover:bg-white/10">Tickets <ExternalLink className="h-3.5 w-3.5" /></a>}
+              <Button size="icon" variant="ghost" onClick={() => edit(row)} aria-label={`Edit ${row.title}`} disabled={busy}><Pencil className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" onClick={() => remove(row)} aria-label={`Delete ${row.title}`} disabled={busy} className="text-rose-300"><Trash2 className="h-4 w-4" /></Button>
+            </article>)}
+          </div>}
+      </section>
+      <aside className="admin-glass-strong self-start rounded-2xl p-4 sm:p-5" aria-label="Upcoming events preview">
+        <span className="text-xs uppercase tracking-widest text-white/55">Public lineup</span>
+        <h2 className="mb-1 mt-1 flex items-center gap-2 font-semibold"><CalendarDays className="h-4 w-4 text-purple-300" /> Upcoming events</h2>
+        <p className="mb-4 text-xs text-white/65">Up to six visible dates, soonest first.</p>
+        {loading || error ? <p className="text-sm text-white/65">Preview unavailable while events load.</p> : !upcoming.length ?
+          <p className="text-sm text-white/65">No upcoming events are published.</p> : <ol className="space-y-2">{upcoming.slice(0, 6).map((row) =>
+            <li key={row.id} className="admin-gradient-soft-bg rounded-xl border border-white/10 p-3">
+              <p className="text-xs text-purple-200">{dateLabel(row.event_date, { month: 'short', day: 'numeric' })}</p><p className="break-words font-medium">{row.title}</p>
+              {row.location && <p className="break-words text-xs text-white/65">{row.location}</p>}
+            </li>)}</ol>}
+      </aside>
+      <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !busy) setEditing(null); }}>
+        <DialogContent className="!bg-[#20192c]">
+          <DialogHeader><DialogTitle>{editing === 'new' ? 'Add an event' : 'Edit event'}</DialogTitle></DialogHeader>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+            <CollectionField id="event-title" label="Event title" value={draft.title} required onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <CollectionField id="event-date" label="Event date" type="date" value={draft.event_date} required onChange={(e) => setDraft({ ...draft, event_date: e.target.value })} />
+              <CollectionField id="event-time" label="Local start time (optional)" type="time" value={draft.event_time} onChange={(e) => setDraft({ ...draft, event_time: e.target.value })} />
+            </div>
+            <CollectionField id="event-location" label="Venue or location" value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} />
+            <CollectionField id="event-ticket" label="Ticket link" type="url" value={draft.ticket_url} placeholder="https://" onChange={(e) => setDraft({ ...draft, ticket_url: e.target.value })} />
+            <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3 text-sm">
+              Show on site when upcoming
+              <Switch className="data-[state=checked]:!bg-violet-600 data-[state=unchecked]:!bg-white/15" checked={draft.status === 'active'} onCheckedChange={(checked) => setDraft({ ...draft, status: checked ? 'active' : 'expired' })} />
+            </label>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" className={outlineStyle} disabled={busy} onClick={() => setEditing(null)}>Cancel</Button>
+              <Button type="submit" disabled={busy} className={actionStyle}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save event</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
-};
-
-export default Events;
+}

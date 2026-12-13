@@ -11,17 +11,18 @@ const ArtistAbout: React.FC = () => {
   return (
     <section className="mt-4 rounded-xl bg-white/[0.03] border border-white/10 p-4 backdrop-blur-sm">
       <h3 className="text-white/90 text-sm font-semibold mb-3 tracking-wide">About the Artist</h3>
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col sm:flex-row items-start gap-4">
         {img && (
           <img
             src={img}
-            alt="Artist"
+            alt="Draii Rynell"
             loading="lazy"
-            className="w-full sm:w-32 h-40 sm:h-32 object-cover rounded-lg border border-white/10 flex-shrink-0"
+            decoding="async"
+            className="block w-auto h-auto max-w-full max-h-[26rem] sm:max-w-[45%] object-contain rounded-lg border border-white/10 shrink-0"
           />
         )}
         {bio && (
-          <p className="text-xs sm:text-sm text-white/70 leading-relaxed whitespace-pre-line flex-1">
+          <p className="text-xs sm:text-sm text-white/70 leading-relaxed whitespace-pre-line flex-1 min-w-0 break-words">
             {bio}
           </p>
         )}

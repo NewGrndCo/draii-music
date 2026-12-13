@@ -45,9 +45,7 @@ export const useAudioEvents = (
   }, [setPlayerState]);
 
   const handlePlaying = useCallback(() => {
-
-    
-    setPlayerState(prev => ({ ...prev, isReady: true }));
+    setPlayerState(prev => ({ ...prev, isReady: true, hasStartedPlayback: true }));
   }, [setPlayerState]);
 
   const handleCanPlay = useCallback(() => {

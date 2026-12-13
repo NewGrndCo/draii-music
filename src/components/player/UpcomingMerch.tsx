@@ -68,20 +68,20 @@ const UpcomingMerch: React.FC = () => {
               key={m.id}
               href={m.external_url}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
+              aria-label={`View ${m.name} in the shop`}
               onClick={trackClick}
               className="shrink-0 w-36 rounded-xl border border-white/10 bg-gradient-to-br from-purple-500/15 to-blue-500/10 overflow-hidden hover:border-purple-400/40 transition"
             >
               {Card}
             </a>
           ) : (
-            <button
+            <div
               key={m.id}
-              onClick={trackClick}
               className="shrink-0 w-36 rounded-xl border border-white/10 bg-gradient-to-br from-purple-500/15 to-blue-500/10 overflow-hidden text-left"
             >
               {Card}
-            </button>
+            </div>
           );
         })}
       </div>

@@ -2,9 +2,8 @@ import React from 'react';
 import { Album, Song } from '../../data/musicData';
 import { Play, Shuffle, Share2 } from 'lucide-react';
 import AppleStyleSongRow from './AppleStyleSongRow';
-import { copyToClipboard } from '../../utils/shareUtils';
+import { copyToClipboard, generateAlbumShareLink } from '../../utils/shareUtils';
 import { toast } from 'sonner';
-import { SITE_URL } from '@/lib/siteUrl';
 import SmartCover from '@/components/shared/SmartCover';
 
 interface AlbumDetailProps {
@@ -26,8 +25,7 @@ const AlbumDetail: React.FC<AlbumDetailProps> = ({ album, onSelectSong }) => {
   };
 
   const share = async () => {
-    const key = album.slug || album.id;
-    const url = `${SITE_URL}/${encodeURIComponent(key)}`;
+    const url = generateAlbumShareLink(album);
     const data = { title: album.title, text: `${album.title} — ${album.artist}`, url };
     try {
       if (navigator.share) await navigator.share(data);
@@ -107,6 +105,8 @@ const AlbumDetail: React.FC<AlbumDetailProps> = ({ album, onSelectSong }) => {
               </button>
               <button
                 onClick={share}
+                disabled={album.id === 'singles-pool'}
+                title={album.id === 'singles-pool' ? 'Share an individual recording from this collection' : undefined}
                 aria-label="Share album"
                 className="inline-flex items-center gap-1.5 bg-white/10 text-white text-xs px-5 py-2 rounded-full border border-white/15 hover:bg-white/15 transition-colors backdrop-blur-sm"
               >

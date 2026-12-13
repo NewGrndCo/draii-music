@@ -32,7 +32,7 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
     songTitle: currentSong.title,
     songArtist: currentSong.artist,
     coverArt: currentSong.coverArt,
-    isPlaying: playerState?.isPlaying,
+    isPlaying: playerState.hasStartedPlayback && playerState.isPlaying,
   } : undefined);
 
   if (!currentSong) {

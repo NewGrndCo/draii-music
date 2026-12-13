@@ -29,23 +29,22 @@ const SongInfo: React.FC<SongInfoProps> = ({
 }) => {
   const handleShare = async () => {
     if (!currentSong) return;
-    const shareLink = generateShareLink(currentSong, true);
+    const shareLink = generateShareLink(currentSong);
     const shareData: ShareData = {
       title: currentSong.title,
       text: `${currentSong.title} — ${currentSong.artist}`,
       url: shareLink,
     };
     try {
-      // Always copy first so the user has the link regardless
-      await copyToClipboard(shareLink);
-      if (typeof navigator !== 'undefined' && (navigator as any).share) {
+      if (navigator.share) {
         try {
-          await (navigator as any).share(shareData);
+          await navigator.share(shareData);
           return;
-        } catch (err: any) {
-          if (err?.name === 'AbortError') return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
         }
       }
+      await copyToClipboard(shareLink);
       toast.success('Link copied!', { description: 'Share with friends', duration: 2000 });
     } catch {
       toast.error('Failed to generate link', { duration: 2000 });

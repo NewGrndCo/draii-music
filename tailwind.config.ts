@@ -23,7 +23,7 @@ const config = {
       fontFamily: {
         sans: ["Inter", "system-ui", ...fontFamily.sans],
         mono: ["JetBrains Mono", "monospace", ...fontFamily.mono],
-        display: ["Space Grotesk", "system-ui", ...fontFamily.sans],
+        display: ["var(--font-display)", ...fontFamily.sans],
       },
       colors: {
         border: "hsl(var(--border))",

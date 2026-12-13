@@ -2,6 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Calendar, MapPin, Ticket } from 'lucide-react';
 
+// Draii Rynell's upcoming shows follow the site's New York calendar.
+const siteCalendar = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const eventMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
+const eventLabel = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
 interface EventRow {
   id: string;
   title: string;
@@ -18,7 +25,8 @@ const UpcomingEvents: React.FC = () => {
 
   useEffect(() => {
     (async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      const parts = Object.fromEntries(siteCalendar.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+      const today = `${parts.year}-${parts.month}-${parts.day}`;
       const { data } = await (supabase as any)
         .from('events')
         .select('id,title,event_date,event_time,location,cover_image,ticket_url')
@@ -42,9 +50,15 @@ const UpcomingEvents: React.FC = () => {
       </div>
       <div className="flex gap-3 overflow-x-auto scrollbar-hidden pb-1">
         {events.map((ev) => {
-          const d = new Date(ev.event_date);
-          const month = d.toLocaleString('en-US', { month: 'short' });
-          const day = d.getDate();
+          const d = new Date(`${ev.event_date}T00:00:00Z`);
+          const validDate = !Number.isNaN(d.getTime());
+          const date = validDate ? eventLabel.format(d) : ev.event_date;
+          const month = validDate ? eventMonth.format(d) : 'Date';
+          const day = validDate ? d.getUTCDate() : '—';
+          const timeParts = /^(\d{1,2}):(\d{2})/.exec(ev.event_time ?? '');
+          const hours = timeParts ? Number(timeParts[1]) : null;
+          const time = timeParts && hours !== null && hours <= 23
+            ? `${hours % 12 || 12}:${timeParts[2]} ${hours < 12 ? 'AM' : 'PM'}` : null;
           return (
             <div
               key={ev.id}
@@ -56,7 +70,8 @@ const UpcomingEvents: React.FC = () => {
                   <span className="text-lg font-bold leading-none">{day}</span>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-white truncate">{ev.title}</div>
+                  <div className="text-sm font-medium text-white break-words">{ev.title}</div>
+                  <time dateTime={ev.event_date} className="block text-[11px] text-white/65">{date}{time ? ` · ${time}` : ''}</time>
                   {ev.location && (
                     <div className="flex items-center gap-1 text-xs text-white/60 truncate">
                       <MapPin className="w-3 h-3" />
@@ -69,8 +84,9 @@ const UpcomingEvents: React.FC = () => {
                 <a
                   href={ev.ticket_url}
                   target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-1 text-xs font-medium rounded-lg py-1.5 bg-purple-500/30 hover:bg-purple-500/50 text-white transition"
+                  rel="noopener noreferrer"
+                  aria-label={`Get tickets for ${ev.title}`}
+                  className="inline-flex items-center justify-center gap-1 text-xs font-medium rounded-lg min-h-11 py-1.5 bg-purple-500/30 hover:bg-purple-500/50 text-white transition"
                 >
                   <Ticket className="w-3 h-3" /> Get Tickets
                 </a>

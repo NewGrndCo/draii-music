@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, GeoJSON, CircleMarker, Tooltip, useMap } from 'react-leaflet';
 import { Globe2, ChevronRight, ArrowLeft } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
-import { COUNTRY_COORDS, flagEmoji, toCountryCode, countryName } from '../lib/countries';
+import { flagEmoji, toCountryCode, countryName } from '../lib/countries';
+import { countryPoint, listenPoint, regionPoint } from '../lib/geography';
 
 import worldBoundaries from '../assets/world-110m.geojson?raw';
 import type { FeatureCollection } from 'geojson';
@@ -22,6 +23,7 @@ export type FocusTarget = {
   coords: [number, number]; // [lng, lat] (kept for API compatibility with Analytics.tsx)
   zoom: number;
   label: string;
+  aggregate?: boolean;
 } | null;
 
 interface Props {
@@ -33,36 +35,34 @@ interface Props {
 
 type Level = 'world' | 'country' | 'region';
 
-type GeoAgg = Record<string, { n: number; latSum: number; lngSum: number; geoN: number }>;
+type Aggregate = { n: number; latSum: number; lngSin: number; lngCos: number; geoN: number };
+type Point = [number, number];
+type NamedAggregate = [string, Aggregate];
 
-const groupBy = <T,>(arr: T[], keyFn: (x: T) => string | null) => {
-  const map: Record<string, number> = {};
-  arr.forEach((x) => {
-    const k = keyFn(x);
-    if (!k) return;
-    map[k] = (map[k] || 0) + 1;
-  });
-  return map;
-};
-
-const groupWithCoords = <T extends { latitude?: number | null; longitude?: number | null }>(
-  arr: T[], keyFn: (x: T) => string | null,
-): GeoAgg => {
-  const map: GeoAgg = {};
-  arr.forEach((x) => {
-    const k = keyFn(x);
-    if (!k) return;
-    const row = (map[k] ||= { n: 0, latSum: 0, lngSum: 0, geoN: 0 });
+const groupWithCoords = <T extends Listen>(arr: T[], keyFn: (x: T) => string | null) => {
+  const map = new Map<string, Aggregate>();
+  arr.forEach((listen) => {
+    const key = keyFn(listen)?.trim();
+    if (!key) return;
+    const row = map.get(key) ?? { n: 0, latSum: 0, lngSin: 0, lngCos: 0, geoN: 0 };
     row.n += 1;
-    if (typeof x.latitude === 'number' && typeof x.longitude === 'number' &&
-        Math.abs(x.latitude) <= 90 && Math.abs(x.longitude) <= 180) {
-      row.latSum += x.latitude;
-      row.lngSum += x.longitude;
+    const point = listenPoint(listen);
+    if (point) {
+      const [lat, lng] = point;
+      row.latSum += lat;
+      row.lngSin += Math.sin(lng * Math.PI / 180);
+      row.lngCos += Math.cos(lng * Math.PI / 180);
       row.geoN += 1;
     }
+    map.set(key, row);
   });
   return map;
 };
+
+const byCount = (groups: Map<string, Aggregate>) => [...groups].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+const recordedCenter = (row?: Aggregate): Point | null => (
+  row?.geoN ? [row.latSum / row.geoN, Math.atan2(row.lngSin, row.lngCos) * 180 / Math.PI] : null
+);
 
 // Convert react-simple-maps zoom (1=world, 4=country, 6=region, 8=city) → Leaflet zoom
 const toLeafletZoom = (rsmZoom: number) => {
@@ -98,8 +98,6 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
     [listens],
   );
 
-  const byCountry = useMemo(() => groupBy(normalised, (l) => l.code), [normalised]);
-
   const countryAgg = useMemo(
     () => groupWithCoords(normalised, (l) => l.code),
     [normalised],
@@ -110,108 +108,47 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
   );
   const cityAgg = useMemo(
     () => groupWithCoords(
-      normalised.filter((l) => l.code === country && (l.region || null) === region),
+      normalised.filter((l) => l.code === country && (l.region?.trim() || null) === region),
       (l) => l.city || null,
     ),
     [normalised, country, region],
   );
 
-  const topCountries = Object.entries(byCountry).sort((a, b) => b[1] - a[1]);
-  const topRegions = Object.entries(regionAgg).map(([k, v]) => [k, v.n] as [string, number]).sort((a, b) => b[1] - a[1]);
-  const topCities = Object.entries(cityAgg).map(([k, v]) => [k, v.n] as [string, number]).sort((a, b) => b[1] - a[1]);
+  const topCountries = useMemo(() => byCount(countryAgg), [countryAgg]);
+  const topRegions = useMemo(() => byCount(regionAgg), [regionAgg]);
+  const topCities = useMemo(() => byCount(cityAgg), [cityAgg]);
+  const noCountry = normalised.reduce((total, listen) => total + (listen.code ? 0 : 1), 0);
 
-  const maxCountry = topCountries[0]?.[1] ?? 1;
-  const maxRegion = topRegions[0]?.[1] ?? 1;
-  const maxCity = topCities[0]?.[1] ?? 1;
-
-  // Compute view: returns Leaflet-format [lat, lng] center + leaflet zoom
-  const view = useMemo<{ center: [number, number]; zoom: number }>(() => {
+  const countryCenter = country ? countryPoint(country) ?? recordedCenter(countryAgg.get(country)) : null;
+  const regionCenter = country && region ? regionPoint(country, region) ?? recordedCenter(regionAgg.get(region)) : null;
+  const view = (() => {
     if (focus) {
       const [lng, lat] = focus.coords;
-      return { center: [lat, lng], zoom: toLeafletZoom(focus.zoom) };
+      return { center: [lat, lng] as Point, zoom: toLeafletZoom(focus.zoom) };
     }
-    if (level === 'region' && country) {
-      // average city coords if we have any, else country centroid
-      const cities = Object.values(cityAgg).filter((c) => c.geoN > 0);
-      if (cities.length) {
-        const lat = cities.reduce((s, c) => s + c.latSum / c.geoN, 0) / cities.length;
-        const lng = cities.reduce((s, c) => s + c.lngSum / c.geoN, 0) / cities.length;
-        return { center: [lat, lng], zoom: 7 };
-      }
-      if (COUNTRY_COORDS[country]) {
-        const [lng, lat] = COUNTRY_COORDS[country];
-        return { center: [lat, lng], zoom: 6 };
-      }
-    }
-    if (level === 'country' && country) {
-      const regions = Object.values(regionAgg).filter((r) => r.geoN > 0);
-      if (regions.length) {
-        const lat = regions.reduce((s, r) => s + r.latSum / r.geoN, 0) / regions.length;
-        const lng = regions.reduce((s, r) => s + r.lngSum / r.geoN, 0) / regions.length;
-        return { center: [lat, lng], zoom: 5 };
-      }
-      if (COUNTRY_COORDS[country]) {
-        const [lng, lat] = COUNTRY_COORDS[country];
-        return { center: [lat, lng], zoom: 5 };
-      }
-    }
-    return { center: [20, 0], zoom: compact ? 0 : 1 };
-  }, [level, country, focus, regionAgg, cityAgg, compact]);
+    if (level === 'region' && regionCenter) return { center: regionCenter, zoom: 6 };
+    if (level !== 'world' && countryCenter) return { center: countryCenter, zoom: 4 };
+    return { center: [20, 0] as Point, zoom: compact ? 0 : 1 };
+  })();
 
   const goWorld = () => { setLevel('world'); setCountry(null); setRegion(null); onClearFocus?.(); };
   const goCountry = (code: string) => { setCountry(code); setRegion(null); setLevel('country'); onClearFocus?.(); };
-  const goRegion = (r: string) => { setRegion(r); setLevel('region'); onClearFocus?.(); };
-
-  // Build marker list with REAL leaflet coords [lat, lng]
-  type MarkerSpec = {
-    key: string; pos: [number, number]; label: string; n: number; max: number; onClick?: () => void;
-  };
-  const markers: MarkerSpec[] = useMemo(() => {
-    if (focus) {
-      const [lng, lat] = focus.coords;
-      return [{ key: 'focus', pos: [lat, lng], label: focus.label, n: 1, max: 1 }];
-    }
-    if (level === 'world') {
-      return topCountries.slice(0, 50).map(([code, n]) => {
-        const agg = countryAgg[code];
-        if (!agg.geoN) return null;
-        const pos: [number, number] = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
-        return { key: code, pos, label: countryName(code), n, max: maxCountry, onClick: () => goCountry(code) };
-      }).filter(Boolean) as MarkerSpec[];
-    }
-    if (level === 'country' && country) {
-      return topRegions.slice(0, 30).flatMap(([r, n]) => {
-        const agg = regionAgg[r];
-        if (!agg.geoN) return [];
-        const pos: [number, number] = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
-        return [{ key: r, pos, label: r, n, max: maxRegion, onClick: () => goRegion(r) }];
-      });
-    }
-    if (level === 'region' && country) {
-      return topCities.slice(0, 50).flatMap(([city, n]) => {
-        const agg = cityAgg[city];
-        if (!agg.geoN) return [];
-        const pos: [number, number] = [agg.latSum / agg.geoN, agg.lngSum / agg.geoN];
-        return [{ key: city, pos, label: city, n, max: maxCity }];
-      });
-    }
-    return [];
-  }, [level, country, focus, topCountries, topRegions, topCities, countryAgg, regionAgg, cityAgg, maxCountry, maxRegion, maxCity]);
-
-  // Bottom list
-  const list = useMemo(() => {
-    if (level === 'world') {
-      return topCountries.slice(0, 12).map(([code, n]) => ({
-        key: code, label: countryName(code), flag: flagEmoji(code), n, onClick: () => goCountry(code),
-      }));
-    }
-    if (level === 'country') {
-      return topRegions.slice(0, 12).map(([r, n]) => ({
-        key: r, label: r, n, onClick: () => goRegion(r),
-      } as { key: string; label: string; flag?: string; n: number; onClick?: () => void }));
-    }
-    return topCities.slice(0, 12).map(([c, n]) => ({ key: c, label: c, n } as { key: string; label: string; flag?: string; n: number; onClick?: () => void }));
-  }, [level, topCountries, topRegions, topCities]);
+  const goRegion = (regionName: string) => { setRegion(regionName); setLevel('region'); onClearFocus?.(); };
+  const current: NamedAggregate[] = level === 'world' ? topCountries : level === 'country' ? topRegions : topCities;
+  const labelFor = (key: string) => level === 'world' ? countryName(key) : key;
+  const drillDown = (key: string) => level === 'world' ? () => goCountry(key)
+    : level === 'country' ? () => goRegion(key) : undefined;
+  const markers = current.flatMap(([key, row]) => {
+    const recorded = recordedCenter(row);
+    const fallback = level === 'world' ? countryPoint(key) : level === 'country' && country ? regionPoint(country, key) : null;
+    const pos = recorded ?? fallback;
+    return pos ? [{ key, pos, label: labelFor(key), row, aggregate: !recorded, onClick: drillDown(key) }] : [];
+  });
+  const visible = focus ? [] : markers.slice(0, level === 'country' ? 30 : 50);
+  const max = Math.max(1, ...visible.map((marker) => marker.row.n));
+  const list = current.slice(0, 12).map(([key, row]) => ({
+    key, n: row.n, label: labelFor(key), flag: level === 'world' ? flagEmoji(key) : undefined, onClick: drillDown(key),
+  }));
 
   const breadcrumb = (
     <div className="flex items-center gap-1.5 text-xs text-white/55 flex-wrap">
@@ -255,12 +192,23 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
             </button>
           )}
         </div>
-        <span className="text-xs text-white/45">{Object.keys(byCountry).length} countries</span>
+        <span className="text-xs text-white/55">{countryAgg.size} {countryAgg.size === 1 ? "country" : "countries"}</span>
       </div>
 
       {(!compact || country) && <div className="mb-3">{breadcrumb}</div>}
-      {list.length > 0 && markers.length === 0 && (
-        <p role="status" className="mb-2 text-xs text-purple-200">Locations are listed below. No recorded coordinates are available for markers.</p>
+      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/65">
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border border-pink-300 bg-fuchsia-500/70" /> Recorded area</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border border-dashed border-violet-300" /> Country/region total</span>
+        {!compact && <span>Dots represent approximate areas, not exact listener locations.</span>}
+      </div>
+      {!focus && (
+        <p role="status" className="mb-2 text-xs text-white/60">
+          {current.length > 0 && visible.length === 0
+            ? 'These locations are listed below, but there is not enough detail to place dots at this level.'
+            : current.length > 0 && visible.length < current.length
+              ? `Showing ${visible.length} of ${current.length} locations on the map.` : null}
+          {level === 'world' && noCountry > 0 && ` ${noCountry.toLocaleString()} ${noCountry === 1 ? 'event lacks' : 'events lack'} a recognized country.`}
+        </p>
       )}
       <div className={compact ? 'grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]' : ''}>
 
@@ -277,26 +225,36 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
         >
           <GeoJSON data={countries} interactive={false} style={boundaryStyle} attribution="Natural Earth" />
           <ViewController center={view.center} zoom={view.zoom} />
-          {markers.map((m) => {
-            const radius = (compact ? 3 : 5) + (m.n / m.max) * (compact ? 5 : 16);
+          {focus && (
+            <CircleMarker center={[focus.coords[1], focus.coords[0]]} radius={9} pathOptions={{
+              color: focus.aggregate ? '#c4b5fd' : '#f9a8d4',
+              dashArray: focus.aggregate ? '3 3' : undefined, fillOpacity: focus.aggregate ? 0.1 : 0.55,
+            }}>
+              <Tooltip>{focus.label} · {focus.aggregate ? 'area reference' : 'approximate live area'}</Tooltip>
+            </CircleMarker>
+          )}
+          {visible.map((m) => {
+            const radius = (compact ? 3 : 5) + Math.sqrt(m.row.n / max) * (compact ? 5 : 16);
             return (
               <CircleMarker
                 key={m.key}
                 center={m.pos}
                 radius={radius}
                 pathOptions={{
-                  color: 'hsl(330, 90%, 70%)',
-                  weight: 1.2,
-                  fillColor: 'hsl(270, 90%, 65%)',
-                  fillOpacity: 0.55,
+                  color: m.aggregate ? '#c4b5fd' : '#f9a8d4',
+                  weight: m.aggregate ? 2 : 1.3,
+                  dashArray: m.aggregate ? '3 3' : undefined,
+                  fillColor: m.aggregate ? '#a78bfa' : '#d946ef',
+                  fillOpacity: m.aggregate ? 0.15 : 0.65,
                 }}
                 eventHandlers={m.onClick ? { click: m.onClick } : undefined}
               >
                 <Tooltip direction="top" offset={[0, -4]} opacity={1}>
                   <div style={{ fontWeight: 600 }}>{m.label}</div>
                   <div style={{ opacity: 0.7 }}>
-                    {m.n.toLocaleString()} listen{m.n === 1 ? '' : 's'}
+                    {m.row.n.toLocaleString()} recorded {m.row.n === 1 ? 'event' : 'events'}
                   </div>
+                  <div>{m.aggregate ? 'Approximate area reference' : `Based on ${m.row.geoN.toLocaleString()} recorded ${m.row.geoN === 1 ? 'location' : 'locations'}`}</div>
                 </Tooltip>
               </CircleMarker>
             );
@@ -307,9 +265,9 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
       {list.length === 0 ? (
         <div className="text-sm text-white/45 py-6 text-center">
           {level === 'country'
-            ? 'No state/region data recorded for this country yet — new listens will appear here as soon as fans tune in.'
+            ? 'No state or region was recorded for this country.'
             : level === 'region'
-              ? 'No city data recorded for this state yet.'
+              ? 'No city was recorded for this region.'
               : 'No data at this level yet.'}
         </div>
       ) : (

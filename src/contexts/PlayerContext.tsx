@@ -17,6 +17,7 @@ interface PlayerContextValue {
 
   playSong: (song: Song, start?: boolean) => void;
   togglePlayPause: () => void;
+  requestPlayback: (playing: boolean) => void;
   seekTo: (time: number) => void;
   setVolume: (volume: number) => void;
   toggleRepeat: () => void;
@@ -57,7 +58,7 @@ export const usePlayer = (): PlayerContextValue => {
 
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
-    currentSong, playerState, playSong, togglePlayPause,
+    currentSong, playerState, playSong, togglePlayPause, requestPlayback,
     seekTo, setVolume, formatTime, toggleRepeat,
     skipForward, skipBackward, setOnEndCallback
   } = useAudio();
@@ -74,10 +75,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (value.length > 0) setVolume(value[0]);
   }, [setVolume]);
 
-  // Analytics: track listen on song change, increment play count on song end
+  // Only report an actual playback start, not a track merely loaded into the player.
   const lastTrackedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!currentSong || lastTrackedRef.current === currentSong.id) return;
+    if (!currentSong || !playerState.hasStartedPlayback || lastTrackedRef.current === currentSong.id) return;
     lastTrackedRef.current = currentSong.id;
     const source = document.referrer ? new URL(document.referrer).hostname : 'direct';
     const trackedSongId = currentSong.id;
@@ -109,19 +110,16 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         },
       }).catch(() => {});
     })();
-  }, [currentSong]);
+  }, [currentSong, playerState.hasStartedPlayback]);
 
   useEffect(() => {
-    setOnEndCallback(() => {
-      const id = currentSong?.id;
-      if (id) supabase.functions.invoke('increment-play-count', { body: { songId: id } }).catch(() => {});
-      playbackHandlers.playNextSong();
-    });
-  }, [currentSong, setOnEndCallback, playbackHandlers.playNextSong]);
+    // track-listen already updates play_count; completion only advances the queue.
+    setOnEndCallback(playbackHandlers.playNextSong);
+  }, [setOnEndCallback, playbackHandlers.playNextSong]);
 
   const value: PlayerContextValue = {
     currentSong, playerState, albums, loading, catalogError, retryCatalog,
-    playSong, togglePlayPause, seekTo, setVolume,
+    playSong, togglePlayPause, requestPlayback, seekTo, setVolume,
     toggleRepeat, skipForward, skipBackward, formatTime, setOnEndCallback,
     ...playbackHandlers,
     handleVolumeChange,

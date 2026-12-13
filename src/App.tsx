@@ -63,6 +63,8 @@ const App = () => {
               </Suspense>
             } />
             <Route path="/" element={<PlayerRoute />} />
+            <Route path="/track/:slug" element={<PlayerRoute />} />
+            <Route path="/release/:slug" element={<PlayerRoute />} />
             <Route path="/:slug" element={<PlayerRoute />} />
             <Route path="*" element={
               <Suspense fallback={<div className="min-h-screen bg-black" />}>

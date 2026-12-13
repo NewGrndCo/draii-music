@@ -9,8 +9,7 @@ import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useArtistProfile } from '@/hooks/useArtistProfile';
-
-const STORAGE_KEY = 'mailingListPromptSeen';
+import { MAILING_PROMPT_STORAGE_KEY, hasSeenMailingPrompt } from '@/lib/mailingPrompt';
 
 const schema = z.object({
   email: z.string().trim().email({ message: 'Please enter a valid email' }).max(255),
@@ -39,7 +38,7 @@ const MailingListModal: React.FC = () => {
 
   const modalEnabled = profile?.mailing_modal_enabled ?? true;
   const required = profile?.mailing_required ?? false;
-  const hasSeen = typeof window !== 'undefined' && !!localStorage.getItem(STORAGE_KEY);
+  const hasSeen = hasSeenMailingPrompt();
   const isSharedLink = !!sharedTarget(location.pathname, location.search);
 
   useEffect(() => {
@@ -66,7 +65,7 @@ const MailingListModal: React.FC = () => {
 
   const dismiss = () => {
     if (required && !success) return; // cannot dismiss when required
-    localStorage.setItem(STORAGE_KEY, 'true');
+    localStorage.setItem(MAILING_PROMPT_STORAGE_KEY, 'true');
     setOpen(false);
   };
 
@@ -95,7 +94,7 @@ const MailingListModal: React.FC = () => {
     }
 
     setSuccess(true);
-    localStorage.setItem(STORAGE_KEY, 'true');
+    localStorage.setItem(MAILING_PROMPT_STORAGE_KEY, 'true');
     setTimeout(() => setOpen(false), 1600);
   };
 
