@@ -1,45 +1,24 @@
 import React from 'react';
-import { Heart, Play, AudioLines } from 'lucide-react';
-import { Song } from '../../data/musicData';
+import { Play } from 'lucide-react';
+import type { Song } from '@/data/musicData';
 import SmartCover from '@/components/shared/SmartCover';
 
 interface Props {
   song: Song;
-  index: number;
+  index?: number;
   onSelect: (song: Song) => void;
 }
 
-const formatCount = (n: number) => {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return n.toString();
-};
-
 const AppleStyleSongRow: React.FC<Props> = ({ song, index, onSelect }) => (
-  <button
-    onClick={() => onSelect(song)}
-    className="group w-full grid grid-cols-[28px_44px_1fr_auto] sm:grid-cols-[36px_48px_1fr_auto] items-center gap-3 px-2 sm:px-3 py-2 rounded-lg hover:bg-white/[0.06] transition-colors text-left"
-  >
-    <span className="text-xs sm:text-sm text-white/40 tabular-nums text-center group-hover:hidden">{index + 1}</span>
-    <Play size={14} className="hidden group-hover:block text-white/80 mx-auto" />
-    <SmartCover src={song.coverArt} className="h-11 w-11 sm:h-12 sm:w-12 rounded-md overflow-hidden object-cover shrink-0" iconClassName="h-4 w-4" />
-
-    <div className="min-w-0">
-      <div className="text-sm sm:text-[15px] text-white truncate">{song.title}</div>
-      <div className="text-xs text-white/55 truncate">{song.artist}</div>
-    </div>
-
-    <div className="flex items-center gap-3 text-xs text-white/70 tabular-nums pr-1">
-      <span className="inline-flex items-center gap-1">
-        <AudioLines size={14} className="text-white/70" />
-        {formatCount(song.playCount || 0)}
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <Heart size={14} className="text-red-500" fill="currentColor" />
-        {formatCount(song.likesCount || 0)}
-      </span>
-    </div>
+  <button type="button" onClick={() => onSelect(song)} aria-label={`Play ${song.title}`}
+    className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-2 text-left hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-300 sm:px-2">
+    {index !== undefined && <span className="w-5 shrink-0 text-center text-xs tabular-nums text-white/55">{index + 1}</span>}
+    <SmartCover src={song.coverArt} className="size-10 shrink-0 rounded-md object-cover" iconClassName="h-4 w-4" />
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-medium text-white">{song.title}</span>
+      <span className="block truncate text-xs text-white/60">{song.artist}</span>
+    </span>
+    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/[0.08]" aria-hidden="true"><Play size={13} fill="currentColor" /></span>
   </button>
 );
-
 export default React.memo(AppleStyleSongRow);

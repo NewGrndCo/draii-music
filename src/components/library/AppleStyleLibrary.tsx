@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { Album, Song } from '../../data/musicData';
-import { Search, X, ArrowLeft } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Search, X } from 'lucide-react';
+import type { Album, Song } from '@/data/musicData';
+import SmartCover from '@/components/shared/SmartCover';
+import { cn } from '@/lib/utils';
+import type { getLibraryLayout } from '@/lib/libraryLayout';
 import AppleStyleSongRow from './AppleStyleSongRow';
 import AlbumDetail from './AlbumDetail';
-import { ScrollArea } from '../ui/scroll-area';
-import { cn } from '@/lib/utils';
+import ReleaseCoverFlow from './ReleaseCoverFlow';
 
 interface Props {
   albums: Album[];
@@ -12,220 +14,159 @@ interface Props {
   onClose: () => void;
   isVisible: boolean;
   initialAlbumSlug?: string | null;
+  layout: ReturnType<typeof getLibraryLayout>;
+  player: React.ReactNode;
+  recentSongs: Song[];
 }
 
-type Tab = 'songs' | 'albums' | 'singles' | 'collabs' | 'recent';
+const RELEASE_TYPES = new Set(['album', 'ep', 'compilation', 'collaboration', 'mixtape']);
+const BROWSE_TABS = { projects: 'Projects', singles: 'Singles' } as const;
+const FILTERS = { all: 'All singles', collabs: 'Collabs', recent: 'Recently Played' } as const;
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'songs', label: 'Songs' },
-  { key: 'albums', label: 'Albums' },
-  { key: 'singles', label: 'Singles' },
-  { key: 'collabs', label: 'Collabs' },
-  { key: 'recent', label: 'Recently Played' },
-];
+function AlbumCard({ album, onOpen }: { album: Album; onOpen: () => void }) {
+  return <button type="button" onClick={onOpen}
+    className="flex min-w-0 flex-col gap-2 rounded-xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300">
+    <SmartCover src={album.coverArt} className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/10" />
+    <span className="w-full min-w-0 px-0.5">
+      <span className="block truncate text-sm font-semibold">{album.title}</span>
+      <span className="block truncate text-xs uppercase tracking-wide text-white/65">
+        {album.type || 'album'} · {album.songs.length} {album.songs.length === 1 ? 'track' : 'tracks'}
+      </span>
+    </span>
+  </button>;
+}
 
-const ALBUM_TAB_TYPES = ['album', 'ep', 'compilation', 'collaboration', 'mixtape'];
-
-const AlbumCard = React.memo(({ album, onOpen }: { album: Album; onOpen: (album: Album) => void }) => (
-  <button
-    onClick={() => onOpen(album)}
-    className="group text-left flex flex-col gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-  >
-    <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-white/[0.04] group-hover:bg-white/[0.08] transition-colors">
-      <img src={album.coverArt} alt={album.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-    </div>
-    <div className="min-w-0 px-0.5">
-      <div className="text-sm font-semibold text-white truncate">{album.title}</div>
-      <div className="text-xs text-white/70 uppercase tracking-wide truncate">
-        {(album.type || 'album').toUpperCase()} · {album.songs?.length || 0} {(album.songs?.length || 0) === 1 ? 'track' : 'tracks'}
-      </div>
-    </div>
-  </button>
-));
-
-const AppleStyleLibrary: React.FC<Props> = ({ albums, onSelectSong, onClose, isVisible, initialAlbumSlug }) => {
-  const [tab, setTab] = useState<Tab>('albums');
+export default function AppleStyleLibrary({ albums, onSelectSong, onClose, isVisible, initialAlbumSlug, layout, player, recentSongs }: Props) {
+  const [tab, setTab] = useState<keyof typeof BROWSE_TABS>('projects');
+  const [filter, setFilter] = useState<keyof typeof FILTERS>('all');
   const [query, setQuery] = useState('');
-  const [openAlbum, setOpenAlbum] = useState<Album | null>(null);
+  const [flowId, setFlowId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(() => {
+    return albums.find(a => a.slug === initialAlbumSlug || a.id === initialAlbumSlug)?.id ?? null;
+  });
+  const viewport = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const savedBrowseScroll = useRef(0);
+  const returnFocus = useRef<HTMLElement | null>(null);
 
-  // Auto-open an album when arriving via a shared link (?a=<slug>).
-  React.useEffect(() => {
-    if (!isVisible || !initialAlbumSlug) return;
-    const match = albums.find((a) => a.slug === initialAlbumSlug || a.id === initialAlbumSlug);
-    if (match) setOpenAlbum(match);
-  }, [isVisible, initialAlbumSlug, albums]);
-
-  // Flatten all songs across albums + standalone pool, dedup by id.
-  const allSongs = useMemo(() => {
-    const seen = new Set<string>();
-    const out: Song[] = [];
-    for (const a of albums) {
-      for (const s of a.songs || []) {
-        if (seen.has(s.id)) continue;
-        seen.add(s.id);
-        out.push(s);
-      }
-    }
-    return out;
-  }, [albums]);
-
-  // Albums tab = all multi-track release types (exclude singles + virtual pool).
-  const realAlbums = useMemo(
-    () => albums.filter((a) => {
-      if (a.id === 'singles-pool') return false;
-      if (!(a.songs?.length)) return false;
-      const t = (a.type || a.songs[0]?.category || '').toLowerCase();
-      return ALBUM_TAB_TYPES.includes(t);
-    }),
-    [albums]
-  );
-
-  // Singles = explicitly category=single and not a collab.
-  const singles = useMemo(
-    () => allSongs.filter((s) => (s.category || 'single').toLowerCase() === 'single' && !s.isCollab),
-    [allSongs]
-  );
-
-  // Collabs = any track flagged is_collaboration.
-  const collabs = useMemo(() => allSongs.filter((s) => !!s.isCollab), [allSongs]);
-
-  const recents = useMemo(() => allSongs.slice(0, 12), [allSongs]);
-
-  const matchesQuery = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase());
-  const filterSongs = (list: Song[]) => {
-    if (!query.trim()) return list;
-    return list.filter((s) => matchesQuery(s.title) || matchesQuery(s.artist) || matchesQuery(s.album || ''));
-  };
-  const filteredAlbums = useMemo(() => {
-    if (!query.trim()) return realAlbums;
-    const search = query.trim().toLowerCase();
-    return realAlbums.filter((a) => a.title.toLowerCase().includes(search) || a.artist.toLowerCase().includes(search));
-  }, [realAlbums, query]);
-
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isVisible) return;
     const prev = document.body.style.overflow;
+    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = prev; };
+    back.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = prev;
+      returnFocus.current?.focus({ preventScroll: true });
+    };
   }, [isVisible]);
 
-  if (!isVisible) return null;
-
-  const songsView = (list: Song[]) => (
-    <div className="space-y-0.5">
-      {list.length === 0 ? (
-        <div className="text-sm text-white/70 px-3 py-12 text-center">
-          {query.trim() ? `No matches for “${query.trim()}”` : 'No songs available in this section yet'}
-          {query.trim() && <button className="block mx-auto mt-3 underline focus-visible:outline-white" onClick={() => setQuery('')}>Clear search</button>}
-        </div>
-      ) : (
-        list.map((s, i) => (
-          <AppleStyleSongRow key={s.id} song={s} index={i} onSelect={(song) => { onSelectSong(song); onClose(); }} />
-        ))
-      )}
-    </div>
-  );
-
-  const albumsView = (
-    <div>
-      {filteredAlbums.length === 0 ? (
-        <div className="text-sm text-white/70 px-3 py-12 text-center">
-          {query.trim() ? `No matches for “${query.trim()}”` : 'No albums available yet'}
-          {query.trim() && <button className="block mx-auto mt-3 underline focus-visible:outline-white" onClick={() => setQuery('')}>Clear search</button>}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 px-1 pt-1">
-          {filteredAlbums.map((a) => <AlbumCard key={a.id} album={a} onOpen={setOpenAlbum} />)}
-        </div>
-      )}
-    </div>
-  );
-
-  const renderTab = () => {
-    switch (tab) {
-      case 'songs':   return songsView(filterSongs(allSongs));
-      case 'singles': return songsView(filterSongs(singles));
-      case 'collabs': return songsView(filterSongs(collabs));
-      case 'recent':  return songsView(filterSongs(recents));
-      case 'albums':  return albumsView;
+  const term = query.trim().toLowerCase();
+  const releases = useMemo(() => albums.filter(album => album.id !== 'singles-pool' && album.songs.length
+    && RELEASE_TYPES.has((album.type || album.songs[0]?.category || '').toLowerCase())
+    && (!term || [album.title, album.artist].some(value => value.toLowerCase().includes(term)))), [albums, term]);
+  const singles = useMemo(() => {
+    const byId = new Map<string, Song>();
+    for (const album of albums) {
+      for (const song of album.songs) {
+        if ((album.type || song.category || '').toLowerCase() === 'single' && !byId.has(song.id)) {
+          byId.set(song.id, song);
+        }
+      }
     }
+    const all = [...byId.values()];
+    const base = filter === 'recent' ? recentSongs.flatMap(song => {
+      const single = byId.get(song.id);
+      return single ? [single] : [];
+    }) : filter === 'collabs' ? all.filter(song => song.isCollab) : all;
+    return term ? base.filter(song => [song.title, song.artist, song.album].some(value => value?.toLowerCase().includes(term))) : base;
+  }, [albums, filter, recentSongs, term]);
+
+  const active = Math.max(0, releases.findIndex(a => a.id === flowId));
+  const selected = releases[active];
+  const detail = albums.find(a => a.id === detailId);
+  const shownDetailId = detail?.id;
+  useEffect(() => {
+    if (viewport.current) viewport.current.scrollTop = shownDetailId ? 0 : savedBrowseScroll.current;
+  }, [shownDetailId]);
+  const goBack = () => {
+    if (detail) setDetailId(null);
+    else onClose();
   };
+  const resetScroll = () => { if (viewport.current) viewport.current.scrollTop = 0; };
+  const changeQuery = (value: string) => { setQuery(value); resetScroll(); };
+  const browse = (next: typeof tab) => { setTab(next); resetScroll(); };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/95" onClick={onClose}>
-      <div className="max-w-3xl mx-auto h-full flex flex-col" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3">
-          <div className="flex items-center gap-3 mb-3">
-            <button
-              onClick={openAlbum ? () => setOpenAlbum(null) : onClose}
-              className="text-white/70 hover:text-white p-1.5 -ml-1.5"
-              aria-label="Back"
-            >
-              <ArrowLeft size={22} />
-            </button>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              {openAlbum ? openAlbum.title : 'Library'}
-            </h1>
-          </div>
-
-          {!openAlbum && (
-            <>
-              <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/45" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search songs, albums, artists"
-                  aria-label="Search songs, albums, artists"
-                  className="w-full bg-white/[0.08] border border-white/20 rounded-xl pl-9 pr-9 py-3 text-sm text-white placeholder:text-white/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-                />
-                {query && (
-                  <button onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-3 -mx-1 overflow-x-auto scrollbar-hidden">
-                <div className="flex gap-1.5 px-1">
-                  {TABS.map(({ key, label }) => (
-                    <button
-                      key={key}
-                      onClick={() => setTab(key)}
-                      className={cn(
-                        'px-4 py-1.5 rounded-full text-sm whitespace-nowrap transition-colors',
-                        tab === key
-                          ? 'bg-white text-black font-semibold'
-                          : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.12]'
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
+  if (!isVisible) return null;
+  return <div className="fixed inset-0 z-50 flex justify-center overflow-hidden bg-[#0c0b10] text-white" role="dialog" aria-modal="true"
+    aria-label="Music Library" onKeyDown={e => {
+      if (e.key === 'Escape') { e.stopPropagation(); goBack(); return; }
+      if (e.key !== 'Tab') return;
+      const controls = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not(:disabled):not([tabindex="-1"]), input, select, a[href]',
+      )).filter(node => node.getClientRects().length > 0);
+      const edge = e.shiftKey ? controls[0] : controls.at(-1);
+      if (document.activeElement !== edge) return;
+      e.preventDefault();
+      (e.shiftKey ? controls.at(-1) : controls[0])?.focus();
+    }}>
+    <div className="flex h-full w-full max-w-5xl min-w-0 flex-col">
+      <header className="shrink-0 px-4 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] sm:px-6">
+        <div className="flex items-center gap-2">
+          <button ref={back} type="button" onClick={goBack} className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10"
+            aria-label={detail ? 'Back to Music Library' : 'Close Music Library'}><ArrowLeft size={22} /></button>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{detail ? 'Library' : 'Music Library'}</h1>
         </div>
-
-        {/* Body */}
-        <ScrollArea className="flex-1">
-          <div className="px-3 sm:px-4 pb-12">
-            {openAlbum ? (
-              <AlbumDetail
-                album={openAlbum}
-                onSelectSong={(s) => { onSelectSong(s); onClose(); }}
-                compact
-              />
-            ) : (
-              renderTab()
-            )}
+        {!detail && <div className="mt-1 flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-0 flex-[1_1_220px]">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/55" />
+            <input value={query} onChange={e => changeQuery(e.target.value)} aria-label="Search music" placeholder="Search music"
+              className="h-10 w-full rounded-xl border border-white/15 bg-white/[0.065] pl-9 pr-9 text-base text-white placeholder:text-white/60 sm:text-sm" />
+            {query && <button type="button" onClick={() => changeQuery('')} aria-label="Clear search" className="absolute right-1 top-0 grid size-10 place-items-center text-white/70"><X size={16} /></button>}
           </div>
-        </ScrollArea>
+          <div role="group" aria-label="Browse music" className="flex flex-[1_1_198px] rounded-full border border-white/10 bg-white/[0.065] p-0.5 sm:max-w-[260px]">
+            {(Object.keys(BROWSE_TABS) as (keyof typeof BROWSE_TABS)[]).map(key => <button type="button" key={key} onClick={() => browse(key)}
+              aria-pressed={tab === key} className={cn('min-h-9 flex-1 rounded-full px-3 text-sm font-semibold capitalize',
+                tab === key ? 'bg-violet-300 text-[#171021]' : 'text-white/80 hover:bg-white/10')}>{BROWSE_TABS[key]}</button>)}
+          </div>
+        </div>}
+      </header>
+      <div ref={viewport} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-5 sm:px-6">
+        {detail ? <AlbumDetail album={detail} onSelectSong={onSelectSong} /> : tab === 'singles' ? (
+          <>
+            <label className="my-2 flex items-center gap-2.5 text-sm text-white/75">
+              <span>Filter</span>
+              <select value={filter} onChange={event => { setFilter(event.target.value as keyof typeof FILTERS); resetScroll(); }}
+                className="min-h-10 rounded-xl border border-white/15 bg-[#1a1821] px-3 text-white">
+                {Object.entries(FILTERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            {singles.length ? <div className="divide-y divide-white/10">{singles.map(song =>
+              <AppleStyleSongRow key={song.id} song={song} onSelect={onSelectSong} />)}</div>
+              : <Empty query={query} kind="singles" clear={() => changeQuery('')} />}
+          </>
+        ) : !selected ? <Empty query={query} kind="projects" clear={() => changeQuery('')} /> : layout === 'grid' ? (
+          <div className="grid grid-cols-2 gap-4 pt-3 sm:grid-cols-3 lg:grid-cols-4">
+            {releases.map(album => <AlbumCard key={album.id} album={album} onOpen={() => {
+              savedBrowseScroll.current = viewport.current?.scrollTop || 0;
+              setDetailId(album.id);
+            }} />)}
+          </div>
+        ) : (
+          <div className="space-y-3 pt-3">
+            <ReleaseCoverFlow albums={releases} active={active} select={index => setFlowId(releases[index].id)} />
+            <AlbumDetail inline album={selected} onSelectSong={onSelectSong} />
+          </div>
+        )}
       </div>
+      {player}
     </div>
-  );
-};
+  </div>;
+}
 
-export default React.memo(AppleStyleLibrary);
+function Empty({ query, kind, clear }: { query: string; kind: string; clear: () => void }) {
+  return <div className="px-3 py-12 text-center text-sm text-white/70">
+    {query.trim() ? `No matches for “${query.trim()}”` : `No ${kind} available yet`}
+    {!!query.trim() && <button type="button" className="mx-auto mt-3 block underline" onClick={clear}>Clear search</button>}
+  </div>;
+}

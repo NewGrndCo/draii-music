@@ -1,0 +1,60 @@
+.release-flow {
+  --cover-size: clamp(150px, 60vw, 342px);
+  --cover-edge: clamp(105px, 44vw, 274px);
+  --cover-step: clamp(25px, 6vw, 100px);
+}
+.release-flow-stage {
+  height: calc(var(--cover-size) + 14px);
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  isolation: isolate;
+}
+.release-flow-deck {
+  position: absolute;
+  inset: 0;
+  perspective: 850px;
+  transform: translateX(var(--drag, 0px));
+}
+.release-flow-cover {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--cover-size);
+  aspect-ratio: 1;
+  z-index: var(--depth);
+  border: 1px solid rgb(255 255 255 / .22);
+  border-radius: 12px;
+  background: #17161c;
+  box-shadow: 0 12px 30px rgb(0 0 0 / .55);
+  transform: translate(-50%, -50%) translateX(calc(var(--side) * (var(--cover-edge) + (var(--steps) - 1) * var(--cover-step)))) rotateY(calc(var(--side) * -52deg)) scale(calc(1 - var(--steps) * .10));
+  transition: transform 300ms cubic-bezier(.2,.7,.2,1), filter 300ms ease;
+  filter: brightness(calc(1 - var(--steps) * .13));
+  -webkit-user-drag: none;
+}
+.release-flow-cover img { pointer-events: none; -webkit-user-drag: none; }
+.release-flow-arrow {
+  position: absolute;
+  z-index: 12;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(255 255 255 / .22);
+  border-radius: 50%;
+  color: white;
+  background: rgb(15 14 20 / .88);
+}
+.release-flow-arrow:disabled { opacity: .28; }
+.release-flow-cover:focus-visible, .release-flow-arrow:focus-visible {
+  outline: 2px solid #dcc6ff;
+  outline-offset: 3px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .release-flow { --cover-size: clamp(150px, 54dvh, 235px); --cover-edge: min(33vw, 190px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .release-flow-cover { transition: none; }
+}

@@ -11,6 +11,7 @@ import { adminList, adminUpdate, adminUploadFile } from '../lib/api';
 import { CollectionField, CollectionState } from '../components/CollectionPanel';
 import { actionStyle, errorMessage, inputStyle, outlineStyle, webUrl } from '../lib/collection';
 import { toast } from 'sonner';
+import { getLibraryLayout, homepageSections, setLibraryLayout } from '@/lib/libraryLayout';
 
 interface Profile {
   id: string;
@@ -172,11 +173,11 @@ export default function Settings() {
 
   function move(index: number, direction: -1 | 1) {
     if (!profile || saving) return;
-    const next = [...profile.frontend_sections];
+    const next = homepageSections(profile.frontend_sections);
     const other = index + direction;
     if (other < 0 || other >= next.length) return;
     [next[index], next[other]] = [next[other], next[index]];
-    change('frontend_sections', next);
+    change('frontend_sections', setLibraryLayout(next, getLibraryLayout(profile.frontend_sections)));
   }
 
   if (loading || error || !profile) return <CollectionState loading={loading} error={error} empty="Artist profile not found." onRetry={refresh} />;
@@ -218,7 +219,7 @@ export default function Settings() {
       </TabsContent>
       <TabsContent value="site" className="grid gap-4 pt-2 data-[state=inactive]:hidden lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel title="Homepage sections" help="Reorder the sections under the player, or switch off sections you don’t want to show. This never deletes their content.">
-          <ol className="space-y-2">{profile.frontend_sections.map((raw, index) => {
+          <ol className="space-y-2">{homepageSections(profile.frontend_sections).map((raw, index) => {
             const key = baseKey(raw);
             const label = SECTION_LABELS[key] ?? key;
             const hidden = raw.startsWith('!');
@@ -228,9 +229,20 @@ export default function Settings() {
                 {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
               <Button size="icon" variant="ghost" aria-label={`Move ${label} up`} disabled={saving || index === 0} onClick={() => move(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
-              <Button size="icon" variant="ghost" aria-label={`Move ${label} down`} disabled={saving || index === profile.frontend_sections.length - 1} onClick={() => move(index, 1)}><ArrowDown className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" aria-label={`Move ${label} down`} disabled={saving || index === homepageSections(profile.frontend_sections).length - 1} onClick={() => move(index, 1)}><ArrowDown className="h-4 w-4" /></Button>
             </li>;
           })}</ol>
+        </Panel>
+        <Panel title="Music Library" help="Choose one release layout for all listeners. Visitors won't see a layout switch.">
+          <div className="space-y-2">
+            <Label htmlFor="settings-library-layout">Public release layout</Label>
+            <select id="settings-library-layout" className={inputStyle + ' w-full rounded-md border px-3 py-2'} disabled={saving}
+              value={getLibraryLayout(profile.frontend_sections)} onChange={(e) =>
+                change('frontend_sections', setLibraryLayout(profile.frontend_sections, e.target.value === 'grid' ? 'grid' : 'cover-flow'))}>
+              <option value="cover-flow">Cover Flow</option>
+              <option value="grid">Grid</option>
+            </select>
+          </div>
         </Panel>
         <Panel title="Footer" help="Set the credit at the bottom of the public website. The current year is handled by the site.">
           <CollectionField id="settings-footer" label="Footer credit" value={profile.footer_text} disabled={saving} onChange={(e) => change('footer_text', e.target.value)} />

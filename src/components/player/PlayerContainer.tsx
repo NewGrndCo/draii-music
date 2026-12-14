@@ -38,5 +38,5 @@ export default function PlayerContainer() {
     if (!hasSeenMailingPrompt() && (profile.mailing_required || profile.mailing_modal_enabled)) return;
     if (!playerState.isPlaying && !playerState.hasStartedPlayback) requestPlayback(true);
   }, [profile, selection, currentSong, playerState.isPlaying, playerState.hasStartedPlayback, requestPlayback]);
-  return <><PlayerCore unavailable={!!selection.unavailable} /><DialogsContainer /></>;
+  return <><PlayerCore unavailable={!!selection.unavailable} /><DialogsContainer sections={profile?.frontend_sections} /></>;
 }
