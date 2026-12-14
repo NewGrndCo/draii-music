@@ -79,17 +79,18 @@ const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
               <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">Admin</div>
             </div>
           </div>
-          <nav className="mt-4 flex-1 space-y-1">
+          <nav aria-label="Admin sections" className="mt-4 flex-1 space-y-1">
             {items.map(({ key, label, icon: Icon }) => {
               const isActive = active === key;
               return (
                 <button
                   key={key}
                   onClick={() => onChange(key)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all
+                  aria-current={isActive ? "page" : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-300
                     ${isActive
-                      ? 'admin-gradient-soft-bg text-white border border-white/10 shadow-[0_0_24px_-8px_hsl(var(--admin-purple)/0.6)]'
-                      : 'text-white/65 hover:text-white hover:bg-white/5'}`}
+                      ? 'admin-gradient-soft-bg text-white border-white/15'
+                      : 'border-transparent text-white/65 hover:text-white hover:bg-white/5'}`}
                 >
                   <Icon className="h-4 w-4" />
                   <span>{label}</span>
@@ -146,9 +147,10 @@ const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
                     key={key}
                     onClick={() => onChange(key)}
                     aria-label={label}
+                    aria-current={isActive ? "page" : undefined}
                     title={label}
-                    className={`shrink-0 snap-start flex flex-col items-center justify-center gap-0.5 w-[64px] h-[56px] rounded-xl active:scale-95 transition
-                      ${isActive ? 'admin-gradient-bg text-white shadow-[0_0_18px_-6px_hsl(var(--admin-purple)/0.7)]' : 'admin-glass text-white/70'}`}
+                    className={`shrink-0 snap-start flex flex-col items-center justify-center gap-0.5 w-[64px] h-[56px] rounded-xl border active:scale-95 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-purple-300
+                      ${isActive ? 'admin-gradient-bg border-white/20 text-white' : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10'}`}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0" />
                     <span className="text-[10px] leading-none font-medium truncate max-w-[60px]">{label}</span>

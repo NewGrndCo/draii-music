@@ -24,7 +24,7 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
   };
 
   return (
-    <div className="flex items-center justify-center space-x-6 mt-2 py-2">
+    <div className="flex items-center justify-center space-x-6 mt-2 py-2 player-engagement">
       <div className="flex items-center space-x-1.5 text-white/70">
         <AudioLines size={18} />
         <span className="text-sm">{formatCount(playCount)}</span>

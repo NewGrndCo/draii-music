@@ -1,0 +1,67 @@
+/* Layout only: keep the same player, audio element, and controls mounted on rotation. */
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 540px) and (pointer: coarse) {
+  .player-layout-shell {
+    padding-top: max(6px, env(safe-area-inset-top, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  .player-layout-shell > .artist-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+  .player-layout-shell > .artist-header > p,
+  .player-layout-shell > .artist-header > div:first-child { display: none; }
+  .player-layout-shell > .artist-header .artist-header-logo,
+  .player-layout-shell > .artist-header .artist-header-location,
+  .player-layout-shell > .artist-header .artist-header-social { margin: 0; }
+  .player-layout-shell > .artist-header .artist-header-logo { min-width: 44px; min-height: 44px; align-items: center; }
+  .player-layout-shell > .artist-header .artist-header-logo img { width: auto; height: 34px; max-width: 112px; }
+  .player-layout-shell > .artist-header .artist-header-social { gap: 2px; }
+  .player-layout-shell > .artist-header .artist-header-social > a { padding: 6px; }
+
+  .player-layout-shell .phone-landscape-grid:not(:fullscreen) {
+    display: grid;
+    width: 100%;
+    max-width: 50rem;
+    grid-template-columns: clamp(130px, 45vh, 210px) minmax(0, 1fr);
+    grid-template-columns: clamp(130px, 45svh, 210px) minmax(0, 1fr);
+    column-gap: clamp(12px, 3vw, 28px);
+    align-items: start;
+  }
+  .phone-landscape-grid:not(:fullscreen) .phone-landscape-art { display: block; grid-column: 1; }
+  .phone-landscape-grid:not(:fullscreen) .phone-landscape-art .player-album-art {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 12px;
+  }
+  .phone-landscape-grid:not(:fullscreen) .phone-landscape-library {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 4px;
+    border: 1px solid rgb(255 255 255 / 20%);
+    border-radius: 12px;
+    color: rgb(255 255 255 / 92%);
+    font-size: 0.8125rem;
+  }
+  .phone-landscape-library:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+  .phone-landscape-grid:not(:fullscreen) .phone-landscape-panel { grid-column: 2; min-width: 0; }
+  .phone-landscape-grid:not(:fullscreen) .phone-landscape-content { padding: 2px 0 10px; }
+  .phone-landscape-grid:not(:fullscreen) .player-content-stack > :not([hidden]) ~ :not([hidden]) { margin-top: 4px; }
+  .phone-landscape-grid:not(:fullscreen) .player-song-info h2 {
+    padding-inline: 44px;
+    font-size: 1.375rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .phone-landscape-grid:not(:fullscreen) .player-song-info p { font-size: 0.875rem; }
+  .phone-landscape-grid:not(:fullscreen) .player-engagement { padding-block: 2px; }
+  .phone-landscape-grid:not(:fullscreen) .player-progress { padding: 0 4px 1px; }
+  .phone-landscape-grid:not(:fullscreen) .player-transport { padding-block: 2px; gap: clamp(0px, 0.7vw, 6px); }
+  .phone-landscape-grid:not(:fullscreen) .player-transport > button { margin-inline: 0; flex-shrink: 0; min-width: 44px; min-height: 44px; }
+}

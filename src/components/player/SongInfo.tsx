@@ -50,7 +50,7 @@ const SongInfo: React.FC<SongInfoProps> = ({
       toast.error('Failed to generate link', { duration: 2000 });
     }
   };
-  return <div className="text-center relative">
+  return <div className="text-center relative player-song-info">
       {currentSong ? <>
           <div className="absolute right-0 top-0 flex items-center">
             <button onClick={handleShare} aria-label="Share song" title="Share song link" className="text-white/70 hover:text-white transition-colors w-11 h-11 inline-flex items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">

@@ -22,7 +22,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   const durationFormatted = formatTime(duration);
   
   return (
-    <div className="relative pt-2 pb-5">
+    <div className="relative pt-2 pb-5 player-progress">
       <div className="relative h-8 flex items-center">
       <div className="relative w-full h-1 bg-white/25 rounded-full">
         <div 

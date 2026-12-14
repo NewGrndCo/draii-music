@@ -37,7 +37,7 @@ const PlayerControlsUI: React.FC<PlayerControlsUIProps> = ({
   };
   
   return (
-    <div className="flex items-center justify-center space-x-3 py-[6px]">
+    <div className="flex items-center justify-center space-x-3 py-[6px] player-transport">
       {/* Skip Backward - always available when song exists */}
       <Button 
         variant="ghost" 

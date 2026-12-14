@@ -80,7 +80,7 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 player-content-stack">
       <SongInfo
         currentSong={currentSong}
         playCount={playCount}

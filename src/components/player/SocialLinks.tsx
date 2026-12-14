@@ -54,7 +54,7 @@ const SocialLinks: React.FC<SocialLinksProps> = ({ inFullscreen = false }) => {
   
   return (
     <div className={cn(
-      "relative",
+      "relative artist-header",
       inFullscreen 
         ? "text-center w-full mb-4" 
         : "text-center mb-6 p-4"
@@ -68,7 +68,7 @@ const SocialLinks: React.FC<SocialLinksProps> = ({ inFullscreen = false }) => {
       )}></div>
       
       {/* Logo image instead of text */}
-      <div className="flex justify-center mb-2 relative">
+      <div className="flex justify-center mb-2 relative artist-header-logo">
         <img 
           src={logoUrl} 
           alt="Artist Logo" 
@@ -81,7 +81,7 @@ const SocialLinks: React.FC<SocialLinksProps> = ({ inFullscreen = false }) => {
       </div>
       
       {/* Location with icon */}
-      <div className="flex items-center justify-center mb-1">
+      <div className="flex items-center justify-center mb-1 artist-header-location">
         <MapPin size={inFullscreen ? 10 : 14} className="text-white/70 mr-1" />
         <span className={cn("text-white/70", inFullscreen ? "text-[10px]" : "text-xs")}>{profile?.location?.trim() || 'Suffolk County, NY'}</span>
       </div>
@@ -96,7 +96,7 @@ const SocialLinks: React.FC<SocialLinksProps> = ({ inFullscreen = false }) => {
       </p>
 
       {!inFullscreen && (
-        <div className="flex items-center justify-center mt-3 gap-4 flex-wrap">
+        <div className="flex items-center justify-center mt-3 gap-4 flex-wrap artist-header-social">
           {[
             { url: socials.instagram || 'https://instagram.com/draiirynell', Icon: Instagram },
             { url: socials.twitter   || 'https://x.com/ruseriousdraii',     Icon: Twitter },

@@ -71,7 +71,7 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden select-none cursor-pointer touch-pan-y',
+        'relative overflow-hidden select-none cursor-pointer touch-pan-y player-album-art',
         horizontalMode ? 'min-w-[240px] w-[240px] h-[240px]' : 'w-full aspect-square'
       )}
       onTouchStart={onTouchStart}
