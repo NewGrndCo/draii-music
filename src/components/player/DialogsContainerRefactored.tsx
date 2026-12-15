@@ -1,22 +1,26 @@
-import React, { lazy, Suspense } from 'react';
-import { Pause, Play, SkipForward } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useRef } from 'react';
+import { ChevronUp, Pause, Play, SkipForward } from 'lucide-react';
 import SmartCover from '@/components/shared/SmartCover';
 import { getLibraryLayout } from '@/lib/libraryLayout';
 import { usePlayer } from '../../contexts/PlayerContext';
 
 const MusicLibrary = lazy(() => import('../MusicLibrary'));
 
-function LibraryMiniPlayer() {
+function LibraryMiniPlayer({ onOpenPlayer }: { onOpenPlayer: () => void }) {
   const { currentSong, playerState, togglePlayPause, playNextSong } = usePlayer();
   if (!currentSong) return null;
   return <section aria-label="Library mini-player"
     className="shrink-0 border-t border-white/10 bg-[#191720] px-3 pb-[env(safe-area-inset-bottom)] sm:px-6">
     <div className="flex min-h-[62px] items-center gap-2.5">
-      <SmartCover src={currentSong.coverArt} className="size-10 shrink-0 rounded-md object-cover" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{currentSong.title}</p>
-        <p className="truncate text-xs text-white/65">{currentSong.artist}</p>
-      </div>
+      <button type="button" onClick={onOpenPlayer} aria-label={`Back to main player: ${currentSong.title}`}
+        className="-ml-1 flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300">
+        <SmartCover src={currentSong.coverArt} className="size-10 shrink-0 rounded-md object-cover" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{currentSong.title}</span>
+          <span className="block truncate text-xs text-white/65">{currentSong.artist}</span>
+        </span>
+        <ChevronUp size={16} aria-hidden="true" className="mr-1 shrink-0 text-white/65" />
+      </button>
       <button type="button" aria-label={playerState.isPlaying ? 'Pause current song' : 'Resume current song'}
         onClick={togglePlayPause} className="grid size-11 shrink-0 place-items-center rounded-full border border-white/20 hover:bg-white/10">
         {playerState.isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
@@ -29,6 +33,14 @@ function LibraryMiniPlayer() {
 
 const DialogsContainer: React.FC<{ sections?: string[] }> = ({ sections }) => {
   const { albums, loading, showLibrary, closeLibrary, playSong, libraryAlbumSlug, recentSongs } = usePlayer();
+  const returnToPlayer = useRef(false);
+  useEffect(() => {
+    if (showLibrary || !returnToPlayer.current) return;
+    returnToPlayer.current = false;
+    const mainPlayer = document.getElementById('main-music-player');
+    mainPlayer?.focus({ preventScroll: true });
+    mainPlayer?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [showLibrary]);
   if (!showLibrary) return null;
   return (
     <Suspense fallback={null}>
@@ -40,7 +52,7 @@ const DialogsContainer: React.FC<{ sections?: string[] }> = ({ sections }) => {
         isLoading={loading}
         initialAlbumSlug={libraryAlbumSlug}
         layout={getLibraryLayout(sections)}
-        player={<LibraryMiniPlayer />}
+        player={<LibraryMiniPlayer onOpenPlayer={() => { returnToPlayer.current = true; closeLibrary(); }} />}
         recentSongs={recentSongs}
       />
     </Suspense>

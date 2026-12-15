@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useArtistProfile } from '@/hooks/useArtistProfile';
-import { MAILING_PROMPT_STORAGE_KEY, hasSeenMailingPrompt } from '@/lib/mailingPrompt';
+import { hasJoinedMailingList, hasSeenMailingPrompt, rememberMailingPrompt } from '@/lib/mailingPrompt';
 
 const schema = z.object({
   email: z.string().trim().email({ message: 'Please enter a valid email' }).max(255),
@@ -38,7 +38,7 @@ const MailingListModal: React.FC = () => {
 
   const modalEnabled = profile?.mailing_modal_enabled ?? true;
   const required = profile?.mailing_required ?? false;
-  const hasSeen = hasSeenMailingPrompt();
+  const hasSeen = required ? hasJoinedMailingList() : hasSeenMailingPrompt();
   const isSharedLink = !!sharedTarget(location.pathname, location.search);
 
   useEffect(() => {
@@ -63,9 +63,15 @@ const MailingListModal: React.FC = () => {
     return () => { delete document.body.dataset.audioSignupBlocked; };
   }, [required, hasSeen, success, isSharedLink]);
 
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => setOpen(false), 1600);
+    return () => clearTimeout(timer);
+  }, [success]);
+
   const dismiss = () => {
     if (required && !success) return; // cannot dismiss when required
-    localStorage.setItem(MAILING_PROMPT_STORAGE_KEY, 'true');
+    rememberMailingPrompt();
     setOpen(false);
   };
 
@@ -78,24 +84,22 @@ const MailingListModal: React.FC = () => {
     }
 
     setSubmitting(true);
-    const { data, error } = await supabase.functions.invoke('mailing-signup', {
-      body: {
-        email: parsed.data.email,
-        phone: parsed.data.phone ? parsed.data.phone : null,
-        zip_code: parsed.data.zip ? parsed.data.zip : null,
-      },
-    });
-    setSubmitting(false);
-    const errMsg = (data as any)?.error || error?.message;
-
-    if (errMsg) {
+    try {
+      const { data, error } = await supabase.functions.invoke<{ error?: string }>('mailing-signup', {
+        body: {
+          email: parsed.data.email,
+          phone: parsed.data.phone || null,
+          zip_code: parsed.data.zip || null,
+        },
+      });
+      if (data?.error || error) throw new Error('Signup failed');
+      rememberMailingPrompt(true);
+      setSuccess(true);
+    } catch {
       toast.error('Something went wrong. Please try again.');
-      return;
+    } finally {
+      setSubmitting(false);
     }
-
-    setSuccess(true);
-    localStorage.setItem(MAILING_PROMPT_STORAGE_KEY, 'true');
-    setTimeout(() => setOpen(false), 1600);
   };
 
   return (
@@ -105,7 +109,7 @@ const MailingListModal: React.FC = () => {
         if (!next) dismiss();
       }}
     >
-      <DialogContent className="bg-black/80 backdrop-blur-xl border border-white/10 text-white">
+      <DialogContent showClose={!required || success} className="bg-black/80 backdrop-blur-xl border border-white/10 text-white">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <Mail size={18} className="text-pink-400" />

@@ -41,7 +41,7 @@ const PlayerLayoutUI: React.FC<PlayerLayoutUIProps> = ({
       {/* Only render SocialLinks outside player in non-fullscreen mode */}
       {!isFullscreen && <SocialLinks />}
       
-      <div ref={playerContainerRef} className={cn("player-container phone-landscape-grid static-scale relative overflow-hidden bg-transparent", horizontalMode ? "max-w-3xl w-full mx-auto rounded-lg overflow-hidden flex music-library-fullscreen" : isMobile ? "max-w-[95vw] w-full mx-auto rounded-lg overflow-hidden" : "max-w-sm w-full mx-auto rounded-lg overflow-hidden")}>
+      <div id="main-music-player" ref={playerContainerRef} tabIndex={-1} role="region" aria-label="Main music player" className={cn("player-container phone-landscape-grid static-scale relative overflow-hidden bg-transparent", horizontalMode ? "max-w-3xl w-full mx-auto rounded-lg overflow-hidden flex music-library-fullscreen" : isMobile ? "max-w-[95vw] w-full mx-auto rounded-lg overflow-hidden" : "max-w-sm w-full mx-auto rounded-lg overflow-hidden")}>
         
         {/* Fullscreen button for horizontal mode */}
         {horizontalMode && <button onClick={onToggleFullscreen} className="absolute top-2 right-2 z-10 rounded-full p-1.5 transition-colors bg-black/40 hover:bg-black/60 text-white/70 hover:text-white" title="Toggle fullscreen">
@@ -54,7 +54,7 @@ const PlayerLayoutUI: React.FC<PlayerLayoutUIProps> = ({
         {/* Album Art - NO click/hover features */}
         <div className="contents phone-landscape-art">
           <AlbumCoverDisplay currentSong={currentSong} loading={loading} horizontalMode={horizontalMode} />
-          {currentSong && <button type="button" onClick={onShowLibrary} className="hidden phone-landscape-library">
+          {currentSong && <button type="button" onClick={onShowLibrary} className="phone-landscape-library mx-auto mt-2 block min-h-11 w-fit rounded-xl border border-white/20 px-4 text-sm text-white/90 hover:bg-white/10">
             Music Library
           </button>}
         </div>

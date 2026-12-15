@@ -1,24 +1,21 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { SITE_URL } from '@/lib/siteUrl';
 
 const CampaignRedirect: React.FC = () => {
   const { code } = useParams<{ code: string }>();
-  const fired = useRef(false);
 
   useEffect(() => {
-    if (!code || fired.current) return;
-    fired.current = true;
+    if (!code) return;
 
     const referrer = document.referrer || '';
-    const session_id =
-      sessionStorage.getItem('cmp_sid') ||
-      (() => {
-        const id = crypto.randomUUID();
-        sessionStorage.setItem('cmp_sid', id);
-        return id;
-      })();
+    let session_id: string | undefined;
+    try { session_id = crypto.randomUUID(); } catch { /* analytics are optional */ }
+    try {
+      session_id = sessionStorage.getItem('cmp_sid') || session_id;
+      if (session_id) sessionStorage.setItem('cmp_sid', session_id);
+    } catch { /* redirect even when storage is unavailable */ }
 
     let done = false;
     const go = (url: string) => {
@@ -55,6 +52,7 @@ const CampaignRedirect: React.FC = () => {
         clearTimeout(t);
         go('/');
       });
+    return () => { done = true; clearTimeout(t); };
   }, [code]);
 
   return (

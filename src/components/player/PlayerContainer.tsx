@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { usePlayer } from '../../contexts/PlayerContext';
 import { useArtistProfile } from '@/hooks/useArtistProfile';
-import { hasSeenMailingPrompt } from '@/lib/mailingPrompt';
+import { hasJoinedMailingList, hasSeenMailingPrompt } from '@/lib/mailingPrompt';
 import { sharedTarget } from '../../utils/shareUtils';
 import PlayerCore from './PlayerCore';
 import DialogsContainer from './DialogsContainerRefactored';
@@ -35,7 +35,7 @@ export default function PlayerContainer() {
       !profile || !currentSong || currentSong.id !== selection.song?.id) return;
     attemptedAutoplay.current = true;
     // Never start audio behind a signup prompt or on a page somebody shared.
-    if (!hasSeenMailingPrompt() && (profile.mailing_required || profile.mailing_modal_enabled)) return;
+    if (profile.mailing_required ? !hasJoinedMailingList() : profile.mailing_modal_enabled && !hasSeenMailingPrompt()) return;
     if (!playerState.isPlaying && !playerState.hasStartedPlayback) requestPlayback(true);
   }, [profile, selection, currentSong, playerState.isPlaying, playerState.hasStartedPlayback, requestPlayback]);
   return <><PlayerCore unavailable={!!selection.unavailable} /><DialogsContainer sections={profile?.frontend_sections} /></>;

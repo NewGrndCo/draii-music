@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLiveListenerCount } from '@/hooks/useLivePresence';
+import { siteDateKey } from '@/lib/siteCalendar';
 
 const LAYOUT_KEY = 'admin.dashboard.layout.v1';
 const DEFAULT_ORDER = ['top-songs', 'next-events', 'active-merch', 'top-countries', 'live-listeners', 'campaigns'];
@@ -89,8 +90,9 @@ const Dashboard: React.FC = () => {
   const totalLikes = data.songs.reduce((s, x: any) => s + (x.likes_count || 0), 0);
   const supportFund = data.songs.reduce((s, x: any) => s + (x.support_fund_cents || 0), 0)
                     + data.donations.reduce((s, x: any) => s + (x.amount_cents || 0), 0);
+  const today = siteDateKey();
   const upcoming = (events || [])
-    .filter((e: any) => e.status === 'active' && new Date(e.event_date) >= new Date(new Date().toDateString()))
+    .filter((e: any) => e.status === 'active' && typeof e.event_date === 'string' && e.event_date >= today)
     .sort((a: any, b: any) => a.event_date.localeCompare(b.event_date));
   const activeMerch = (merch || []).filter((m: any) => m.active);
 
@@ -98,7 +100,11 @@ const Dashboard: React.FC = () => {
     .sort((a: any, b: any) => (b.play_count || 0) - (a.play_count || 0))
     .slice(0, 5);
 
-  const recentListens = data.listens.length;
+  const now = Date.now();
+  const recentListens = data.listens.filter(({ created_at }) => {
+    const age = now - Date.parse(created_at);
+    return age >= 0 && age < 86_400_000;
+  });
   const countryCounts: Record<string, number> = {};
   data.listens.forEach((l: any) => {
     const c = l.country || 'Unknown';
@@ -132,9 +138,9 @@ const Dashboard: React.FC = () => {
         <section className="admin-glass min-w-0 rounded-2xl p-3 md:p-5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-display text-base font-semibold">Recent listens (24h)</h3>
-            <span className="text-xs text-white/50">{recentListens.toLocaleString()} captured</span>
+            <span className="text-xs text-white/50">{recentListens.length.toLocaleString()} captured</span>
           </div>
-          <ListensSpark listens={data.listens} />
+          <ListensSpark listens={recentListens} now={now} />
         </section>
         <GeographicMap listens={data.listens} compact />
       </div>
@@ -315,8 +321,7 @@ const Dashboard: React.FC = () => {
 const fmtHour12 = (d: Date) =>
   d.toLocaleTimeString(undefined, { hour: 'numeric', hour12: true }).replace(/\s/, '');
 
-const ListensSpark: React.FC<{ listens: any[] }> = ({ listens }) => {
-  const now = Date.now();
+const ListensSpark: React.FC<{ listens: { created_at: string }[]; now: number }> = ({ listens, now }) => {
   const buckets = new Array(24).fill(0);
   listens.forEach((l) => {
     const t = new Date(l.created_at).getTime();

@@ -247,7 +247,7 @@ const CreateReleaseDialog: React.FC<{ onClose: () => void; onCreated: (r: Releas
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md bg-black/85 border-white/10 text-white">
+      <DialogContent aria-describedby={undefined} className="max-w-md bg-black/85 border-white/10 text-white">
         <DialogHeader><DialogTitle>Create Release</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div>
@@ -520,7 +520,7 @@ const SongPicker: React.FC<{ existingIds: Set<string>; primaryArtist: string; on
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg bg-black/85 border-white/10 text-white">
+      <DialogContent aria-describedby={undefined} className="max-w-lg bg-black/85 border-white/10 text-white">
         <DialogHeader><DialogTitle>Add Song to Release</DialogTitle></DialogHeader>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search songs…"
           className="bg-white/5 border-white/10 text-white" />

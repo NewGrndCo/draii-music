@@ -60,7 +60,7 @@ const PlaylistCreator: React.FC<PlaylistCreatorProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="bg-[#1a1a1a] text-white border-white/20 max-w-md">
+      <DialogContent aria-describedby={undefined} className="bg-[#1a1a1a] text-white border-white/20 max-w-md">
         <DialogHeader>
           <DialogTitle>Create New Playlist</DialogTitle>
         </DialogHeader>

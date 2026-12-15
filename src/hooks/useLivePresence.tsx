@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { getListenerGeo } from '@/lib/listenerGeo';
 
 export interface LiveListener {
   id: string;
@@ -18,7 +19,6 @@ export interface LiveListener {
 }
 
 const CHANNEL_NAME = 'listeners-live';
-const GEO_CACHE_KEY = 'live-presence-geo-v1';
 
 const detectDevice = () => {
   if (typeof navigator === 'undefined') return 'unknown';
@@ -26,31 +26,6 @@ const detectDevice = () => {
 };
 
 type Geo = { country?: string; city?: string; region?: string };
-
-let geoPromise: Promise<Geo> | null = null;
-const getGeo = (): Promise<Geo> => {
-  if (geoPromise) return geoPromise;
-  try {
-    const cached = sessionStorage.getItem(GEO_CACHE_KEY);
-    if (cached) {
-      geoPromise = Promise.resolve(JSON.parse(cached));
-      return geoPromise;
-    }
-  } catch {}
-  geoPromise = fetch('https://ipapi.co/json/')
-    .then((r) => (r.ok ? r.json() : {}))
-    .then((d: any) => {
-      const g: Geo = {
-        country: d?.country_name || d?.country,
-        city: d?.city,
-        region: d?.region,
-      };
-      try { sessionStorage.setItem(GEO_CACHE_KEY, JSON.stringify(g)); } catch {}
-      return g;
-    })
-    .catch(() => ({} as Geo));
-  return geoPromise;
-};
 
 /**
  * Joins the global presence channel and broadcasts what the listener is playing.
@@ -96,7 +71,7 @@ export const useLivePresence = (
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
         subscribedRef.current = true;
-        const g = await getGeo();
+        const g = await getListenerGeo();
         if (cancelled) return;
         geoRef.current = g;
         trackNow();

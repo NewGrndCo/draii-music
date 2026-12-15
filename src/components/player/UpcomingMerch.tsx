@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { cachedListenerGeo } from '@/lib/listenerGeo';
 import { ShoppingBag, ExternalLink } from 'lucide-react';
 
 interface MerchRow {
@@ -16,7 +17,7 @@ const UpcomingMerch: React.FC = () => {
 
   useEffect(() => {
     (async () => {
-      const { data } = await (supabase as any)
+      const { data } = await supabase
         .from('merch')
         .select('id,name,price_cents,image_url,external_url')
         .eq('active', true)
@@ -57,8 +58,7 @@ const UpcomingMerch: React.FC = () => {
             </>
           );
           const trackClick = () => {
-            let geo: any = {};
-            try { const c = sessionStorage.getItem('live-presence-geo-v1'); if (c) geo = JSON.parse(c); } catch {}
+            const geo = cachedListenerGeo();
             supabase.from('merch_clicks').insert({
               merch_id: m.id, country: geo.country, region: geo.region, city: geo.city,
             }).then(() => {});

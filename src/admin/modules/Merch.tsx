@@ -175,7 +175,7 @@ export default function Merch() {
             </li>)}</ol>}
       </aside>
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !busy) setEditing(null); }}>
-        <DialogContent className="!bg-[#20192c]">
+        <DialogContent aria-describedby={undefined} className="!bg-[#20192c]">
           <DialogHeader><DialogTitle>{editing === 'new' ? 'Add a product' : 'Edit product'}</DialogTitle></DialogHeader>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
             <CollectionField id="merch-name" label="Product name" value={draft.name} required onChange={(e) => setDraft({ ...draft, name: e.target.value })} />

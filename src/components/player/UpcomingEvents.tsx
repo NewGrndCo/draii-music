@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Calendar, MapPin, Ticket } from 'lucide-react';
+import { siteDateKey } from '@/lib/siteCalendar';
 
-// Draii Rynell's upcoming shows follow the site's New York calendar.
-const siteCalendar = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-});
 const eventMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
 const eventLabel = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
@@ -25,13 +22,11 @@ const UpcomingEvents: React.FC = () => {
 
   useEffect(() => {
     (async () => {
-      const parts = Object.fromEntries(siteCalendar.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-      const today = `${parts.year}-${parts.month}-${parts.day}`;
-      const { data } = await (supabase as any)
+      const { data } = await supabase
         .from('events')
         .select('id,title,event_date,event_time,location,cover_image,ticket_url')
         .eq('status', 'active')
-        .gte('event_date', today)
+        .gte('event_date', siteDateKey())
         .order('event_date', { ascending: true })
         .limit(6);
       setEvents((data as EventRow[]) ?? []);

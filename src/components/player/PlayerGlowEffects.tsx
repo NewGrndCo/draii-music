@@ -41,7 +41,7 @@ const PlayerGlowEffects: React.FC<PlayerGlowEffectsProps> = ({
   return (
     <>
       {/* Background gradient effects */}
-      <div className="absolute -z-10 inset-0 opacity-30">
+      <div aria-hidden="true" className="pointer-events-none absolute -z-10 inset-0 opacity-30">
         <div className={cn(
           "absolute inset-0",
           darkMode ? 'bg-gray-900' : 'bg-black',
@@ -64,7 +64,7 @@ const PlayerGlowEffects: React.FC<PlayerGlowEffectsProps> = ({
       {!simpleTheme && !darkMode && (
         <div 
           className={cn(
-            "absolute -z-5 opacity-20 w-40 h-40 rounded-full",
+            "pointer-events-none absolute -z-5 opacity-20 w-40 h-40 rounded-full",
             "transition-all duration-500 ease-out"
           )}
           style={{

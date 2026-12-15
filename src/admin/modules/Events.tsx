@@ -138,7 +138,7 @@ export default function Events() {
             </li>)}</ol>}
       </aside>
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !busy) setEditing(null); }}>
-        <DialogContent className="!bg-[#20192c]">
+        <DialogContent aria-describedby={undefined} className="!bg-[#20192c]">
           <DialogHeader><DialogTitle>{editing === 'new' ? 'Add an event' : 'Edit event'}</DialogTitle></DialogHeader>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
             <CollectionField id="event-title" label="Event title" value={draft.title} required onChange={(e) => setDraft({ ...draft, title: e.target.value })} />

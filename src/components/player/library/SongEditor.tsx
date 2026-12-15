@@ -88,7 +88,7 @@ const SongEditor: React.FC<SongEditorProps> = ({ isOpen, onClose, song, onSave }
   
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{song ? 'Edit Song' : 'Add New Song'}</DialogTitle>
         </DialogHeader>
