@@ -14,6 +14,171 @@ export type Database = {
   }
   public: {
     Tables: {
+      ad_campaigns: {
+        Row: {
+          click_url: string | null
+          created_at: string
+          duration: number
+          enabled: boolean
+          ends_at: string | null
+          format: string
+          id: string
+          image_path: string | null
+          media_path: string | null
+          priority: number
+          session_cap: number
+          sponsor: string
+          starts_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          click_url?: string | null
+          created_at?: string
+          duration: number
+          enabled?: boolean
+          ends_at?: string | null
+          format: string
+          id?: string
+          image_path?: string | null
+          media_path?: string | null
+          priority?: number
+          session_cap?: number
+          sponsor: string
+          starts_at?: string
+          title: string
+        }
+        Update: {
+          click_url?: string | null
+          created_at?: string
+          duration?: number
+          enabled?: boolean
+          ends_at?: string | null
+          format?: string
+          id?: string
+          image_path?: string | null
+          media_path?: string | null
+          priority?: number
+          session_cap?: number
+          sponsor?: string
+          starts_at?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      ad_deliveries: {
+        Row: {
+          audible_ms: number
+          campaign_id: string
+          clicked_at: string | null
+          duration: number
+          finished_at: string | null
+          format: string
+          id: string
+          offered_at: string
+          outcome: string | null
+          played_ms: number
+          qualified_ms: number
+          session_id: string
+          sponsor: string
+          started_at: string | null
+          title: string
+          visible_ms: number
+        }
+        ComputedFields: never
+        Insert: {
+          audible_ms?: number
+          campaign_id: string
+          clicked_at?: string | null
+          duration: number
+          finished_at?: string | null
+          format: string
+          id?: string
+          offered_at?: string
+          outcome?: string | null
+          played_ms?: number
+          qualified_ms?: number
+          session_id: string
+          sponsor: string
+          started_at?: string | null
+          title: string
+          visible_ms?: number
+        }
+        Update: {
+          audible_ms?: number
+          campaign_id?: string
+          clicked_at?: string | null
+          duration?: number
+          finished_at?: string | null
+          format?: string
+          id?: string
+          offered_at?: string
+          outcome?: string | null
+          played_ms?: number
+          qualified_ms?: number
+          session_id?: string
+          sponsor?: string
+          started_at?: string | null
+          title?: string
+          visible_ms?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_deliveries_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_sessions: {
+        Row: {
+          created_at: string
+          id: string
+          last_offer: string | null
+          offered: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id: string
+          last_offer?: string | null
+          offered?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_offer?: string | null
+          offered?: number
+        }
+        Relationships: []
+      }
+      ad_settings: {
+        Row: {
+          cooldown_seconds: number
+          enabled: boolean
+          id: string
+          session_cap: number
+          track_interval: number
+        }
+        ComputedFields: never
+        Insert: {
+          cooldown_seconds?: number
+          enabled?: boolean
+          id?: string
+          session_cap?: number
+          track_interval?: number
+        }
+        Update: {
+          cooldown_seconds?: number
+          enabled?: boolean
+          id?: string
+          session_cap?: number
+          track_interval?: number
+        }
+        Relationships: []
+      }
       artist_profile: {
         Row: {
           artist_image_url: string | null
@@ -21,32 +186,33 @@ export type Database = {
           default_cover_url: string | null
           detailed_bio: string | null
           footer_text: string | null
-          frontend_sections: Json
+          frontend_sections: NonNullable<Json>
           id: string
           location: string | null
           logo_url: string | null
           mailing_modal_enabled: boolean
           mailing_required: boolean
           player_layout: string
-          socials: Json
+          socials: NonNullable<Json>
           stripe_payment_link: string | null
           support_fund_enabled: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           artist_image_url?: string | null
           bio?: string | null
           default_cover_url?: string | null
           detailed_bio?: string | null
           footer_text?: string | null
-          frontend_sections?: Json
+          frontend_sections?: NonNullable<Json>
           id?: string
           location?: string | null
           logo_url?: string | null
           mailing_modal_enabled?: boolean
           mailing_required?: boolean
           player_layout?: string
-          socials?: Json
+          socials?: NonNullable<Json>
           stripe_payment_link?: string | null
           support_fund_enabled?: boolean
           updated_at?: string
@@ -57,14 +223,14 @@ export type Database = {
           default_cover_url?: string | null
           detailed_bio?: string | null
           footer_text?: string | null
-          frontend_sections?: Json
+          frontend_sections?: NonNullable<Json>
           id?: string
           location?: string | null
           logo_url?: string | null
           mailing_modal_enabled?: boolean
           mailing_required?: boolean
           player_layout?: string
-          socials?: Json
+          socials?: NonNullable<Json>
           stripe_payment_link?: string | null
           support_fund_enabled?: boolean
           updated_at?: string
@@ -92,6 +258,7 @@ export type Database = {
           user_agent: string | null
           visitor_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           browser?: string | null
           campaign_id: string
@@ -159,6 +326,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           budget_cents?: number | null
           code: string
@@ -203,6 +371,7 @@ export type Database = {
           song_id: string | null
           source: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           created_at?: string
@@ -244,6 +413,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cover_image?: string | null
           created_at?: string
@@ -281,6 +451,7 @@ export type Database = {
           occurred_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents?: number
           category?: string
@@ -310,6 +481,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -337,6 +509,7 @@ export type Database = {
           song_id: string | null
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -384,6 +557,7 @@ export type Database = {
           user_agent: string | null
           zip_code: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -424,6 +598,7 @@ export type Database = {
           stock: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -462,6 +637,7 @@ export type Database = {
           region: string | null
           song_id: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -509,6 +685,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cover_url?: string | null
           created_at?: string
@@ -542,6 +719,7 @@ export type Database = {
           song_id: string
           track_number: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           disc_number?: number
@@ -594,6 +772,7 @@ export type Database = {
           updated_at: string
           visibility: Database["public"]["Enums"]["release_visibility"]
         }
+        ComputedFields: never
         Insert: {
           copyright?: string | null
           cover_path?: string | null
@@ -641,6 +820,7 @@ export type Database = {
           song_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -672,6 +852,7 @@ export type Database = {
           genre_id: string
           song_id: string
         }
+        ComputedFields: never
         Insert: {
           genre_id: string
           song_id: string
@@ -731,6 +912,7 @@ export type Database = {
           updated_at: string
           visibility: string | null
         }
+        ComputedFields: never
         Insert: {
           album_id?: string | null
           artist?: string | null
@@ -804,6 +986,42 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ad_measure: {
+        Args: {
+          p_audible: number
+          p_delivery: string
+          p_event: string
+          p_played: number
+          p_qualified: number
+          p_session: string
+          p_visible: number
+        }
+        Returns: boolean
+      }
+      ad_report: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          audible_impressions: number
+          campaign_id: string
+          clicks: number
+          completions: number
+          dismissed: number
+          errors: number
+          format: string
+          offers: number
+          q25: number
+          q50: number
+          q75: number
+          qualified: number
+          seconds: number
+          sessions: number
+          sponsor: string
+          starts: number
+          title: string
+          visible_impressions: number
+        }[]
+      }
+      ad_reserve: { Args: { p_session: string }; Returns: Json }
       slugify: { Args: { input: string }; Returns: string }
     }
     Enums: {
@@ -832,12 +1050,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -861,11 +1079,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -886,11 +1104,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -911,11 +1129,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -928,11 +1146,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
