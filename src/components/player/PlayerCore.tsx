@@ -9,8 +9,7 @@ const PlayerCore: React.FC<{ unavailable: boolean }> = ({ unavailable }) => {
   const {
     currentSong, loading, horizontalMode, gradientColor,
     lightPosition, playNextSong, playPreviousSong, openLibrary,
-    playerState, togglePlayPause,
-    skipForward, skipBackward
+    playerState, requestPlayback, seekTo
   } = usePlayer();
 
   return (
@@ -32,9 +31,8 @@ const PlayerCore: React.FC<{ unavailable: boolean }> = ({ unavailable }) => {
       <AudioElement
         currentSong={currentSong}
         playerState={playerState}
-        togglePlayPause={togglePlayPause}
-        skipForward={skipForward}
-        skipBackward={skipBackward}
+        requestPlayback={requestPlayback}
+        seekTo={seekTo}
         playNextSong={playNextSong}
         playPreviousSong={playPreviousSong}
       />

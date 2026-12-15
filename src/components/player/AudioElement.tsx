@@ -1,15 +1,11 @@
-
-import React, { useEffect, useCallback, useMemo } from 'react';
-import { Song } from '../../data/musicData';
+import React, { useEffect, useRef } from 'react';
+import type { Song } from '../../data/musicData';
 
 interface AudioElementProps {
   currentSong: Song | null;
-  playerState: {
-    isPlaying: boolean;
-  };
-  skipForward: () => void;
-  skipBackward: () => void;
-  togglePlayPause: () => void;
+  playerState: { isPlaying: boolean };
+  seekTo: (time: number) => void;
+  requestPlayback: (playing: boolean) => void;
   playNextSong: () => void;
   playPreviousSong: () => void;
 }
@@ -17,46 +13,59 @@ interface AudioElementProps {
 const AudioElement: React.FC<AudioElementProps> = ({
   currentSong,
   playerState,
-  skipForward,
-  skipBackward,
-  togglePlayPause,
+  seekTo,
+  requestPlayback,
   playNextSong,
-  playPreviousSong
+  playPreviousSong,
 }) => {
-  // Memoize media metadata to prevent recreation
-  const mediaMetadata = useMemo(() => {
-    if (!currentSong || typeof MediaMetadata === 'undefined') return null;
-    
-    return new MediaMetadata({
-      title: currentSong.title,
-      artist: currentSong.artist,
-      album: currentSong.album,
-      artwork: [
-        { src: currentSong.coverArt, sizes: '512x512', type: 'image/jpeg' }
-      ]
-    });
-  }, [currentSong?.id, currentSong?.title, currentSong?.artist, currentSong?.album, currentSong?.coverArt]);
-
-  // Memoize action handlers to prevent recreation
-  const handleSeekForward = useCallback(() => skipForward(), [skipForward]);
-  const handleSeekBackward = useCallback(() => skipBackward(), [skipBackward]);
-
-  // Set up Media Session API for lock screen controls
+  const actions = useRef({ seekTo, requestPlayback, playNextSong, playPreviousSong });
   useEffect(() => {
-    if ('mediaSession' in navigator && mediaMetadata) {
-      navigator.mediaSession.metadata = mediaMetadata;
-      navigator.mediaSession.playbackState = playerState.isPlaying ? 'playing' : 'paused';
-      
-      // Set action handlers with memoized functions
-      navigator.mediaSession.setActionHandler('play', togglePlayPause);
-      navigator.mediaSession.setActionHandler('pause', togglePlayPause);
-      navigator.mediaSession.setActionHandler('nexttrack', playNextSong);
-      navigator.mediaSession.setActionHandler('previoustrack', playPreviousSong);
-      navigator.mediaSession.setActionHandler('seekforward', handleSeekForward);
-      navigator.mediaSession.setActionHandler('seekbackward', handleSeekBackward);
-    }
-  }, [mediaMetadata, playerState.isPlaying, togglePlayPause, playNextSong, playPreviousSong, handleSeekForward, handleSeekBackward]);
-  
+    actions.current = { seekTo, requestPlayback, playNextSong, playPreviousSong };
+  }, [seekTo, requestPlayback, playNextSong, playPreviousSong]);
+
+  const active = !!currentSong;
+  useEffect(() => {
+    if (!active || !navigator.mediaSession?.setActionHandler) return;
+    const session = navigator.mediaSession;
+    const set = (action: MediaSessionAction, callback: MediaSessionActionHandler | null) => {
+      try { session.setActionHandler(action, callback); } catch { /* Browser does not support this action. */ }
+    };
+
+    // iOS may prefer the seconds buttons when both action pairs are offered.
+    // Keep timeline scrubbing, but reserve the lock-screen buttons for tracks.
+    set('seekbackward', null);
+    set('seekforward', null);
+    set('previoustrack', () => actions.current.playPreviousSong());
+    set('nexttrack', () => actions.current.playNextSong());
+    set('play', () => actions.current.requestPlayback(true));
+    set('pause', () => actions.current.requestPlayback(false));
+    set('seekto', ({ seekTime }) => {
+      if (typeof seekTime === 'number' && Number.isFinite(seekTime)) actions.current.seekTo(seekTime);
+    });
+
+    return () => {
+      for (const name of ['previoustrack', 'nexttrack', 'play', 'pause', 'seekto'] as const) set(name, null);
+      session.metadata = null;
+      session.playbackState = 'none';
+    };
+  }, [active]);
+
+  const title = currentSong?.title;
+  const artist = currentSong?.artist;
+  const album = currentSong?.album;
+  const coverArt = currentSong?.coverArt;
+  useEffect(() => {
+    if (!active || !navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title, artist, album, artwork: coverArt ? [{ src: coverArt, sizes: '512x512' }] : [],
+    });
+  }, [active, title, artist, album, coverArt]);
+
+  useEffect(() => {
+    if (!active || !navigator.mediaSession) return;
+    navigator.mediaSession.playbackState = playerState.isPlaying ? 'playing' : 'paused';
+  }, [active, playerState.isPlaying]);
+
   return null;
 };
 
