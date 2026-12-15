@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,9 @@ import { toast } from 'sonner';
 import { ArrowLeft, Delete, Keyboard, Loader2, Lock } from 'lucide-react';
 
 const TOKEN_KEY = 'admin_auth_token';
+const DEMO_KEY = 'artist_demo_token';
+const AdminDemo = lazy(() => import('@/admin/modules/AdminDemo'));
+type AccessRole = 'owner' | 'demo';
 
 interface AdminGuardProps {
   children: React.ReactNode;
@@ -14,17 +17,20 @@ interface AdminGuardProps {
 
 const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
   const [checking, setChecking] = useState(true);
-  const [authed, setAuthed] = useState(false);
+  const [role, setRole] = useState<AccessRole | null>(null);
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [useKeyboard, setUseKeyboard] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
-    const expire = () => { setAuthed(false); setPassword(''); setUseKeyboard(false); };
+    const expire = () => { setRole(null); setPassword(''); setUseKeyboard(false); };
     window.addEventListener('admin-session-expired', expire);
     const verify = async () => {
-      const token = sessionStorage.getItem(TOKEN_KEY);
+      const ownerToken = sessionStorage.getItem(TOKEN_KEY);
+      const demoToken = sessionStorage.getItem(DEMO_KEY);
+      const token = ownerToken || demoToken;
+      const key = ownerToken ? TOKEN_KEY : DEMO_KEY;
       if (!token) {
         setChecking(false);
         return;
@@ -33,13 +39,13 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
         const { data, error } = await supabase.functions.invoke('admin-auth', {
           body: { action: 'verify', token },
         });
-        if (!error && data?.valid) {
-          setAuthed(true);
+        if (!error && data?.valid && (ownerToken ? data.role === 'owner' || !data.role : data.role === 'demo')) {
+          setRole(ownerToken ? 'owner' : 'demo');
         } else {
-          sessionStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(key);
         }
       } catch {
-        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(key);
       } finally {
         setChecking(false);
       }
@@ -47,6 +53,23 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
     verify();
     return () => window.removeEventListener('admin-session-expired', expire);
   }, []);
+
+  useEffect(() => {
+    if (role !== 'demo') return;
+    let active = true;
+    const verify = async () => {
+      const token = sessionStorage.getItem(DEMO_KEY);
+      const { data, error } = await supabase.functions.invoke('admin-auth', { body: { action: 'verify', token } });
+      if (active && (error || !data?.valid || data.role !== 'demo')) {
+        sessionStorage.removeItem(DEMO_KEY);
+        setRole(null);
+      }
+    };
+    const timer = window.setInterval(() => void verify(), 30_000);
+    const onFocus = () => void verify();
+    window.addEventListener('focus', onFocus);
+    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [role]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,14 +81,16 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
         body: { action: 'login', password },
       });
       if (error || !data?.token) {
-        setLoginError('That code didn’t work. Try again.');
+        setLoginError(error?.context instanceof Response && error.context.status === 429 ? 'Too many attempts. Try again in 15 minutes.' : 'That code didn’t work. Try again.');
         setPassword('');
         return;
       }
+      const nextRole = data.role === 'demo' ? 'demo' : 'owner';
       setPassword('');
-      sessionStorage.setItem(TOKEN_KEY, data.token);
-      setAuthed(true);
-      toast.success('Welcome back');
+      sessionStorage.removeItem(nextRole === 'demo' ? TOKEN_KEY : DEMO_KEY);
+      sessionStorage.setItem(nextRole === 'demo' ? DEMO_KEY : TOKEN_KEY, data.token);
+      setRole(nextRole);
+      toast.success(nextRole === 'demo' ? 'Read-only demo opened' : 'Welcome back');
     } catch {
       setLoginError('Couldn’t sign in right now. Try again.');
     } finally {
@@ -81,7 +106,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
     );
   }
 
-  if (!authed) {
+  if (!role) {
     const changePassword = (update: (previous: string) => string) => {
       setLoginError('');
       setPassword(update);
@@ -130,12 +155,12 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
                   <div role="group" aria-label="PIN keypad" className="grid grid-cols-3 gap-2">
                     {'123456789'.split('').map(digit => (
                       <Button key={digit} variant="ghost" type="button" className={keyStyle} disabled={submitting}
-                        onClick={() => changePassword(previous => previous + digit)}>{digit}</Button>
+                        onClick={() => changePassword(previous => (previous + digit).slice(0, 12))}>{digit}</Button>
                     ))}
                     <Button variant="ghost" type="button" className={keyStyle + ' text-sm'} disabled={submitting || !password}
                       onClick={() => changePassword(() => '')}>Clear</Button>
                     <Button variant="ghost" type="button" className={keyStyle} disabled={submitting}
-                      onClick={() => changePassword(previous => previous + '0')}>0</Button>
+                      onClick={() => changePassword(previous => (previous + '0').slice(0, 12))}>0</Button>
                     <Button variant="ghost" type="button" className={keyStyle} aria-label="Delete last digit" disabled={submitting || !password}
                       onClick={() => changePassword(previous => previous.slice(0, -1))}><Delete size={20} aria-hidden="true" /></Button>
                   </div>
@@ -164,6 +189,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
     );
   }
 
+  if (role === 'demo') return <AdminDemo />;
   return <>{children}</>;
 };
 

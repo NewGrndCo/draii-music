@@ -11,6 +11,7 @@ interface Props {
   active: string;
   onChange: (key: string) => void;
   children: React.ReactNode;
+  demo?: boolean;
 }
 
 const items = [
@@ -39,10 +40,11 @@ const StatusPill: React.FC<{ label: string; ok?: boolean; icon: React.ElementTyp
   </div>
 );
 
-const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
+const AdminLayout: React.FC<Props> = ({ active, onChange, children, demo = false }) => {
   const [stripeOk, setStripeOk] = useState(false);
   const [databaseOk, setDatabaseOk] = useState(false);
   useEffect(() => {
+    if (demo) return;
     adminList<any>('artist_profile')
       .then((rows) => {
         setDatabaseOk(true);
@@ -50,10 +52,10 @@ const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
         setStripeOk(/^https?:\/\/.+/i.test(link));
       })
       .catch(() => { setDatabaseOk(false); setStripeOk(false); });
-  }, [active]);
+  }, [active, demo]);
 
   const handleLogout = () => {
-    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    sessionStorage.removeItem(demo ? 'artist_demo_token' : ADMIN_TOKEN_KEY);
     window.location.reload();
   };
 
@@ -77,7 +79,7 @@ const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
             </div>
             <div>
               <div className="font-display font-semibold text-base leading-none">Draii Rynell</div>
-              <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">Admin</div>
+              <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">{demo ? 'Read-only demo' : 'Admin'}</div>
             </div>
           </div>
           <nav aria-label="Admin sections" className="mt-4 flex-1 min-h-0 overflow-y-auto space-y-1">
@@ -129,13 +131,14 @@ const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
                   <span className="admin-gradient-text">ArtistNode&nbsp;</span>
                   {active === 'music' ? <span>Music</span> : <span className="text-white/85 hidden sm:inline">&nbsp;Dashboard</span>}
                 </h1>
-                <p className="text-[10px] md:text-xs text-white/50 mt-0.5 truncate">Manage every surface of draiirynell.com in real time.</p>
+                <p className="text-[10px] md:text-xs text-white/50 mt-0.5 truncate">{demo ? 'Read-only demo · private data hidden' : 'Manage every surface of draiirynell.com in real time.'}</p>
               </div>
             </div>
-            <div className="hidden md:flex items-center gap-2">
+            {demo && <button type="button" onClick={handleLogout} className="rounded-lg border border-white/20 px-3 py-2 text-xs md:hidden">Exit demo</button>}
+            {!demo && <div className="hidden md:flex items-center gap-2">
               <StatusPill label="Database" ok={databaseOk} icon={Database} />
               <StatusPill label="Stripe" ok={stripeOk} icon={ShieldCheck} />
-            </div>
+            </div>}
           </header>
 
           {/* Mobile tab bar */}

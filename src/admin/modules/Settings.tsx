@@ -1,3 +1,4 @@
+import AccessSettings from './AccessSettings';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, ImageIcon, Loader2, Save } from 'lucide-react';
@@ -195,7 +196,7 @@ export default function Settings() {
     </div>
     <Tabs defaultValue="profile">
       <TabsList aria-label="Settings sections" className="grid h-auto max-w-full grid-cols-2 flex-wrap justify-start gap-1 sm:flex rounded-xl border border-white/10 !bg-[#211b30] p-1">
-        {[['profile', 'Artist profile'], ['links', 'Social links'], ['site', 'Site layout'], ['listeners', 'Listener tools']].map(([key, label]) =>
+        {[['profile', 'Artist profile'], ['links', 'Social links'], ['site', 'Site layout'], ['listeners', 'Listener tools'], ['access', 'Admin access']].map(([key, label]) =>
           <TabsTrigger key={key} value={key} className="rounded-lg px-3 data-[state=active]:bg-purple-400/20">{label}</TabsTrigger>)}
       </TabsList>
       <TabsContent value="profile" className="grid gap-4 pt-2 data-[state=inactive]:hidden lg:grid-cols-2">
@@ -267,6 +268,7 @@ export default function Settings() {
           </p>
         </Panel>
       </TabsContent>
+      <TabsContent value="access" className="pt-2 data-[state=inactive]:hidden"><AccessSettings /></TabsContent>
     </Tabs>
   </div>;
 }

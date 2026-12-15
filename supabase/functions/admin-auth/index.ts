@@ -1,126 +1,100 @@
-// Verifies an admin password and returns a short-lived signed token.
-// The token is an HMAC-SHA256 over { exp } using the SUPABASE_SERVICE_ROLE_KEY
-// as the signing secret (a server-only value never exposed to the client).
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { digest, issueAccess, matches, pinDigest, verifyAccess } from "../_shared/adminAccess.ts";
+import type { AccessConfig } from "../_shared/adminAccess.ts";
 
-const corsHeaders = {
+const headers = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Cache-Control": "no-store",
+  "Content-Type": "application/json",
 };
-
-const TOKEN_TTL_SECONDS = 60 * 60 * 8; // 8 hours
-
-const enc = new TextEncoder();
-
-function b64url(bytes: Uint8Array): string {
-  let s = btoa(String.fromCharCode(...bytes));
-  return s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-async function hmac(secret: string, msg: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(msg));
-  return b64url(new Uint8Array(sig));
-}
-
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let res = 0;
-  for (let i = 0; i < a.length; i++) res |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return res === 0;
-}
-
-async function issueToken(signingSecret: string) {
-  const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
-  const payload = b64url(enc.encode(JSON.stringify({ exp })));
-  const sig = await hmac(signingSecret, payload);
-  return { token: `${payload}.${sig}`, exp };
-}
-
-async function verifyToken(token: string, signingSecret: string) {
-  const [payload, sig] = token.split(".");
-  if (!payload || !sig) return false;
-  const expected = await hmac(signingSecret, payload);
-  if (!timingSafeEqual(sig, expected)) return false;
-  try {
-    const decoded = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof decoded.exp === "number" && decoded.exp > Math.floor(Date.now() / 1000);
-  } catch {
-    return false;
-  }
-}
+const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers });
+const validPin = (s: unknown): s is string => typeof s === "string" && /^[0-9]{8,12}$/.test(s);
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
-  const ADMIN_PASSWORD = Deno.env.get("ADMIN_PASSWORD");
-  const SIGNING_SECRET = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-  if (!ADMIN_PASSWORD || !SIGNING_SECRET) {
-    return new Response(
-      JSON.stringify({ error: "Server not configured" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  }
-
+  if (req.method === "OPTIONS") return new Response(null, { headers });
+  if (req.method !== "POST") return json({ error: "Invalid request" }, 405);
+  const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const url = Deno.env.get("SUPABASE_URL");
+  const fallback = Deno.env.get("ADMIN_PASSWORD") || "";
+  if (!secret || !url) return json({ error: "Access service unavailable" }, 503);
   try {
-    const body = await req.json().catch(() => ({}));
-    const action = body.action ?? "login";
+    const body = await req.json();
+    const action = body?.action ?? "login";
+    const sb = createClient(url, secret, { auth: { persistSession: false } });
+
+    const shouldLimit = async (scope: "login" | "change") => {
+      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",").at(-1) || "unknown").trim().slice(0, 80);
+      const ipKey = await digest(secret, "artist-access:limit:" + scope + ":" + ip);
+      const local = await sb.rpc("admin_access_take_attempt", { p_key: ipKey, p_limit: scope === "login" ? 10 : 8 });
+      if (local.error) return json({ error: "Access service unavailable" }, 503);
+      if (!local.data) return json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
+      if (scope === "login") {
+        const global = await sb.rpc("admin_access_take_attempt", { p_key: "global", p_limit: 400 });
+        if (global.error) return json({ error: "Access service unavailable" }, 503);
+        if (!global.data) return json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
+        if (crypto.getRandomValues(new Uint8Array(1))[0] % 32 === 0) {
+          await sb.from("admin_access_attempts").delete().lt("window_start", new Date(Date.now() - 3600000).toISOString());
+        }
+      }
+      return null;
+    };
 
     if (action === "login") {
-      const password = typeof body.password === "string" ? body.password : "";
-      if (password.length === 0 || password.length > 256) {
-        return new Response(JSON.stringify({ error: "Invalid password" }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+      if (typeof body?.password !== "string" || !body.password || body.password.length > 256) {
+        return json({ error: "Invalid code" }, 400);
       }
-      // constant-time compare
-      const a = enc.encode(password);
-      const b = enc.encode(ADMIN_PASSWORD);
-      let ok = a.length === b.length;
-      const len = Math.max(a.length, b.length);
-      let diff = a.length ^ b.length;
-      for (let i = 0; i < len; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-      ok = ok && diff === 0;
-
-      if (!ok) {
-        return new Response(JSON.stringify({ error: "Invalid password" }), {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const issued = await issueToken(SIGNING_SECRET);
-      return new Response(JSON.stringify(issued), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      const limit = await shouldLimit("login");
+      if (limit) return limit;
     }
 
-    if (action === "verify") {
-      const token = typeof body.token === "string" ? body.token : "";
-      const valid = await verifyToken(token, SIGNING_SECRET);
-      return new Response(JSON.stringify({ valid }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const config = await sb.from("admin_access_config").select("owner_digest,demo_digest,owner_revision,demo_revision").eq("id", true).single();
+    if (config.error || !config.data) return json({ error: "Access service unavailable" }, 503);
+    const cfg = config.data as AccessConfig;
+    const ownerMatches = async (pin: string) => cfg.owner_digest
+      ? matches(cfg.owner_digest, await pinDigest(secret, "owner", pin))
+      : !!fallback && matches(fallback, pin);
+    const demoMatches = async (pin: string) => !!cfg.demo_digest && matches(cfg.demo_digest, await pinDigest(secret, "demo", pin));
+
+    if (action === "login") {
+      const owner = await ownerMatches(body.password);
+      const demo = validPin(body.password) && await demoMatches(body.password);
+      if (owner) return json(await issueAccess(secret, "owner", cfg.owner_revision));
+      if (demo) return json(await issueAccess(secret, "demo", cfg.demo_revision));
+      return json({ error: "Invalid code" }, 401);
     }
 
-    return new Response(JSON.stringify({ error: "Unknown action" }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: String(e) }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    const role = typeof body?.token === "string" ? await verifyAccess(secret, body.token, cfg) : null;
+    if (action === "verify") return json({ valid: !!role, role });
+    if (role !== "owner") return json({ error: "Unauthorized" }, 401);
+    if (action === "status") return json({ demoEnabled: !!cfg.demo_digest });
+
+    if (!["set-owner", "set-demo", "disable-demo"].includes(action)) return json({ error: "Invalid request" }, 400);
+    const changeLimit = await shouldLimit("change");
+    if (changeLimit) return changeLimit;
+    const current = typeof body.currentPin === "string" ? body.currentPin : "";
+    if (!current || current.length > 256 || !(await ownerMatches(current))) return json({ error: "Current owner PIN didn’t match." }, 400);
+    let patch: Partial<AccessConfig>;
+    if (action === "disable-demo") {
+      patch = { demo_digest: null, demo_revision: cfg.demo_revision + 1 };
+    } else {
+      const pin = body.newPin;
+      if (!validPin(pin)) return json({ error: "Use 8–12 digits for the new PIN." }, 400);
+      if (await ownerMatches(pin) || await demoMatches(pin) || /^([0-9])\1+$/.test(pin) || "012345678901".includes(pin) || "987654321098".includes(pin)) {
+        return json({ error: "Choose a different PIN that isn’t a simple sequence." }, 400);
+      }
+      patch = action === "set-owner"
+        ? { owner_digest: await pinDigest(secret, "owner", pin), owner_revision: cfg.owner_revision + 1 }
+        : { demo_digest: await pinDigest(secret, "demo", pin), demo_revision: cfg.demo_revision + 1 };
+    }
+    const updated = await sb.from("admin_access_config").update(patch).eq("id", true)
+      .eq("owner_revision", cfg.owner_revision).eq("demo_revision", cfg.demo_revision).select("id").maybeSingle();
+    if (updated.error) return json({ error: "Couldn’t save access settings." }, 503);
+    if (!updated.data) return json({ error: "Access settings changed. Reload and try again." }, 409);
+    if (action === "set-owner") return json(await issueAccess(secret, "owner", patch.owner_revision!));
+    return json({ demoEnabled: action === "set-demo" });
+  } catch {
+    return json({ error: "Access request failed" }, 500);
   }
 });

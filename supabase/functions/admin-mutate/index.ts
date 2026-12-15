@@ -3,48 +3,15 @@
 // All DB calls run with the service role, bypassing RLS.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { verifyAccess } from "../_shared/adminAccess.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Cache-Control": "no-store",
 };
-
-const enc = new TextEncoder();
-
-async function hmac(secret: string, msg: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(msg));
-  let s = btoa(String.fromCharCode(...new Uint8Array(sig)));
-  return s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
-
-async function verifyToken(token: string, secret: string) {
-  const [payload, sig] = (token || "").split(".");
-  if (!payload || !sig) return false;
-  const expected = await hmac(secret, payload);
-  if (!timingSafeEqual(sig, expected)) return false;
-  try {
-    const decoded = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof decoded.exp === "number" && decoded.exp > Math.floor(Date.now() / 1000);
-  } catch {
-    return false;
-  }
-}
 
 const ALLOWED_TABLES = new Set([
   "songs",
@@ -103,12 +70,13 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({} as any));
     const { token, op, table, payload, id, bucket, path, filter } = body || {};
 
-    const ok = await verifyToken(String(token ?? ""), SERVICE_ROLE);
-    if (!ok) return json({ error: "Unauthorized" }, 401);
-
     const sb = createClient(SUPABASE_URL, SERVICE_ROLE, {
       auth: { persistSession: false },
     });
+    if (typeof token !== "string" || !token || token.length > 1024) return json({ error: "Unauthorized" }, 401);
+    const cfg = await sb.from("admin_access_config").select("owner_digest,demo_digest,owner_revision,demo_revision").eq("id", true).single();
+    if (cfg.error || !cfg.data) return json({ error: "Access service unavailable" }, 503);
+    if (await verifyAccess(SERVICE_ROLE, token, cfg.data) !== "owner") return json({ error: "Unauthorized" }, 401);
 
     if (op === "ads.settings") {
       const q = sb.from("ad_settings");
