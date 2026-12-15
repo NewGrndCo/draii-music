@@ -1,0 +1,14 @@
+.geo-recent-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: geo-listen-pulse 2.6s ease-out infinite;
+}
+
+@keyframes geo-listen-pulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.65); opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .geo-recent-ring { animation: none; }
+}

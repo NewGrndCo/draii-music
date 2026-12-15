@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, GeoJSON, CircleMarker, Tooltip, useMap } from 'react-leaflet';
 import { Globe2, ChevronRight, ArrowLeft } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
+import './geographic-map.css';
 import { flagEmoji, toCountryCode, countryName } from '../lib/countries';
 import { countryPoint, listenPoint, regionPoint } from '../lib/geography';
 
@@ -9,9 +10,11 @@ import worldBoundaries from '../assets/world-110m.geojson?raw';
 import type { FeatureCollection } from 'geojson';
 
 const countries: FeatureCollection = JSON.parse(worldBoundaries);
+const RECENT_WINDOW_MS = 48 * 60 * 60 * 1000;
 const boundaryStyle = { color: '#81729c', weight: 0.7, fillColor: '#524963', fillOpacity: 1 };
 
 type Listen = {
+  created_at?: string | null;
   country?: string | null;
   region?: string | null;
   city?: string | null;
@@ -35,17 +38,21 @@ interface Props {
 
 type Level = 'world' | 'country' | 'region';
 
-type Aggregate = { n: number; latSum: number; lngSin: number; lngCos: number; geoN: number };
+type Aggregate = { n: number; latSum: number; lngSin: number; lngCos: number; geoN: number; latestListenAt: number };
 type Point = [number, number];
 type NamedAggregate = [string, Aggregate];
 
-const groupWithCoords = <T extends Listen>(arr: T[], keyFn: (x: T) => string | null) => {
+const groupWithCoords = <T extends Listen>(arr: T[], keyFn: (x: T) => string | null, loadedAt: number) => {
   const map = new Map<string, Aggregate>();
   arr.forEach((listen) => {
     const key = keyFn(listen)?.trim();
     if (!key) return;
-    const row = map.get(key) ?? { n: 0, latSum: 0, lngSin: 0, lngCos: 0, geoN: 0 };
+    const row = map.get(key) ?? { n: 0, latSum: 0, lngSin: 0, lngCos: 0, geoN: 0, latestListenAt: -Infinity };
     row.n += 1;
+    const playedAt = listen.created_at ? Date.parse(listen.created_at) : NaN;
+    if (Number.isFinite(playedAt) && playedAt <= loadedAt) {
+      row.latestListenAt = Math.max(row.latestListenAt, playedAt);
+    }
     const point = listenPoint(listen);
     if (point) {
       const [lat, lng] = point;
@@ -92,6 +99,18 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
   const [level, setLevel] = useState<Level>('world');
   const [country, setCountry] = useState<string | null>(null);
   const [region, setRegion] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const loadedAt = useMemo(() => Date.now(), [listens]);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = window.setInterval(update, 30_000);
+    window.addEventListener('focus', update);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', update);
+    };
+  }, []);
+  const isRecent = (row: Aggregate) => !compact && row.latestListenAt >= Math.max(now, loadedAt) - RECENT_WINDOW_MS;
 
   const normalised = useMemo(
     () => listens.map((l) => ({ ...l, code: toCountryCode(l.country) })),
@@ -99,19 +118,20 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
   );
 
   const countryAgg = useMemo(
-    () => groupWithCoords(normalised, (l) => l.code),
-    [normalised],
+    () => groupWithCoords(normalised, (l) => l.code, loadedAt),
+    [normalised, loadedAt],
   );
   const regionAgg = useMemo(
-    () => groupWithCoords(normalised.filter((l) => l.code === country), (l) => l.region || null),
-    [normalised, country],
+    () => groupWithCoords(normalised.filter((l) => l.code === country), (l) => l.region || null, loadedAt),
+    [normalised, country, loadedAt],
   );
   const cityAgg = useMemo(
     () => groupWithCoords(
       normalised.filter((l) => l.code === country && (l.region?.trim() || null) === region),
       (l) => l.city || null,
+      loadedAt,
     ),
-    [normalised, country, region],
+    [normalised, country, region, loadedAt],
   );
 
   const topCountries = useMemo(() => byCount(countryAgg), [countryAgg]);
@@ -147,7 +167,7 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
   const visible = focus ? [] : markers.slice(0, level === 'country' ? 30 : 50);
   const max = Math.max(1, ...visible.map((marker) => marker.row.n));
   const list = current.slice(0, 12).map(([key, row]) => ({
-    key, n: row.n, label: labelFor(key), flag: level === 'world' ? flagEmoji(key) : undefined, onClick: drillDown(key),
+    key, n: row.n, label: labelFor(key), recent: isRecent(row), flag: level === 'world' ? flagEmoji(key) : undefined, onClick: drillDown(key),
   }));
 
   const breadcrumb = (
@@ -199,6 +219,7 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/65">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border border-pink-300 bg-fuchsia-500/70" /> Recorded area</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border border-dashed border-violet-300" /> Country/region total</span>
+        {!compact && <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border-2 border-sky-300" /> Listen in the past 48 hours</span>}
         {!compact && <span>Dots represent approximate areas, not exact listener locations.</span>}
       </div>
       {!focus && (
@@ -235,28 +256,35 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
           )}
           {visible.map((m) => {
             const radius = (compact ? 3 : 5) + Math.sqrt(m.row.n / max) * (compact ? 5 : 16);
+            const recent = isRecent(m.row);
             return (
-              <CircleMarker
-                key={m.key}
-                center={m.pos}
-                radius={radius}
-                pathOptions={{
-                  color: m.aggregate ? '#c4b5fd' : '#f9a8d4',
-                  weight: m.aggregate ? 2 : 1.3,
-                  dashArray: m.aggregate ? '3 3' : undefined,
-                  fillColor: m.aggregate ? '#a78bfa' : '#d946ef',
-                  fillOpacity: m.aggregate ? 0.15 : 0.65,
-                }}
-                eventHandlers={m.onClick ? { click: m.onClick } : undefined}
-              >
-                <Tooltip direction="top" offset={[0, -4]} opacity={1}>
-                  <div style={{ fontWeight: 600 }}>{m.label}</div>
-                  <div style={{ opacity: 0.7 }}>
-                    {m.row.n.toLocaleString()} recorded {m.row.n === 1 ? 'event' : 'events'}
-                  </div>
-                  <div>{m.aggregate ? 'Approximate area reference' : `Based on ${m.row.geoN.toLocaleString()} recorded ${m.row.geoN === 1 ? 'location' : 'locations'}`}</div>
-                </Tooltip>
-              </CircleMarker>
+              <React.Fragment key={m.key}>
+                {recent && (
+                  <CircleMarker center={m.pos} radius={radius + 4} interactive={false} className="geo-recent-ring"
+                    pathOptions={{ color: '#7dd3fc', weight: 2, fill: false }} />
+                )}
+                <CircleMarker
+                  center={m.pos}
+                  radius={radius}
+                  pathOptions={{
+                    color: m.aggregate ? '#c4b5fd' : '#f9a8d4',
+                    weight: m.aggregate ? 2 : 1.3,
+                    dashArray: m.aggregate ? '3 3' : undefined,
+                    fillColor: m.aggregate ? '#a78bfa' : '#d946ef',
+                    fillOpacity: m.aggregate ? 0.15 : 0.65,
+                  }}
+                  eventHandlers={m.onClick ? { click: m.onClick } : undefined}
+                >
+                  <Tooltip direction="top" offset={[0, -4]} opacity={1}>
+                    <div style={{ fontWeight: 600 }}>{m.label}</div>
+                    <div style={{ opacity: 0.7 }}>
+                      {m.row.n.toLocaleString()} recorded {m.row.n === 1 ? 'event' : 'events'}
+                    </div>
+                    {recent && <div>Listen in the past 48 hours</div>}
+                    <div>{m.aggregate ? 'Approximate area reference' : `Based on ${m.row.geoN.toLocaleString()} recorded ${m.row.geoN === 1 ? 'location' : 'locations'}`}</div>
+                  </Tooltip>
+                </CircleMarker>
+              </React.Fragment>
             );
           })}
         </MapContainer>
@@ -284,6 +312,7 @@ const GeographicMap: React.FC<Props> = ({ listens, compact = false, focus, onCle
               <span className="text-white/80 font-medium flex items-center gap-1.5 truncate">
                 {row.flag && <span className="text-base leading-none">{row.flag}</span>}
                 <span className="truncate">{row.label}</span>
+                {row.recent && <span className="text-sky-300 shrink-0" aria-label="Listen in the past 48 hours">48h</span>}
               </span>
               <span className="tabular-nums text-white/85 ml-2">{row.n.toLocaleString()}</span>
             </button>

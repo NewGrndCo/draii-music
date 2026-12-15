@@ -63,7 +63,7 @@ const Admin: React.FC = () => {
         )}
         {tab === 'artists'    && <Artists />}
         {tab === 'genres'     && <Genres />}
-        {tab === 'analytics'  && <div className="space-y-4"><AdAnalytics /><Analytics /></div>}
+        {tab === 'analytics'  && <div className="space-y-4"><Analytics /><AdAnalytics /></div>}
         {tab === 'advertising' && <Advertising />}
         {tab === 'revenue'    && <Revenue />}
         {tab === 'campaigns'  && <Campaigns />}
