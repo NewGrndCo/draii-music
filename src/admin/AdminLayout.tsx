@@ -20,6 +20,7 @@ const items = [
   { key: 'genres',      label: 'Genres',        icon: Tag },
   { key: 'analytics',   label: 'Analytics',     icon: BarChart3 },
   { key: 'revenue',     label: 'Revenue',       icon: DollarSign },
+  { key: 'advertising', label: 'Advertising',   icon: Megaphone },
   { key: 'campaigns',   label: 'Campaigns',     icon: Megaphone },
   { key: 'events',      label: 'Events',        icon: CalendarDays },
   { key: 'merch',       label: 'Merch',         icon: ShoppingBag },
@@ -79,7 +80,7 @@ const AdminLayout: React.FC<Props> = ({ active, onChange, children }) => {
               <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">Admin</div>
             </div>
           </div>
-          <nav aria-label="Admin sections" className="mt-4 flex-1 space-y-1">
+          <nav aria-label="Admin sections" className="mt-4 flex-1 min-h-0 overflow-y-auto space-y-1">
             {items.map(({ key, label, icon: Icon }) => {
               const isActive = active === key;
               return (

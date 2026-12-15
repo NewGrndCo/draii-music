@@ -6,6 +6,8 @@ import { useMusicLibrary } from '../hooks/useMusicLibrary';
 import { usePlaybackHandlers } from '../components/player/hooks/usePlaybackHandlers';
 import { usePlayerEffects } from '../components/player/hooks/usePlayerEffects';
 import { Album, Song } from '../data/musicData';
+import { useAdBreak } from '@/ads/useAdBreak';
+import AdOverlay from '@/ads/AdOverlay';
 import { AudioPlayerState } from '../hooks/audio/useAudioState';
 
 interface PlayerContextValue {
@@ -25,7 +27,6 @@ interface PlayerContextValue {
   skipForward: () => void;
   skipBackward: () => void;
   formatTime: (time: number) => string;
-  setOnEndCallback: (callback: () => void) => void;
 
   nextSongs: Song[];
   recentSongs: Song[];
@@ -59,10 +60,22 @@ export const usePlayer = (): PlayerContextValue => {
 
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
-    currentSong, playerState, playSong, togglePlayPause, requestPlayback,
+    currentSong, playerState, playSong: rawPlay, requestPlayback: rawRequest,
     seekTo, setVolume, formatTime, toggleRepeat,
     skipForward, skipBackward, setOnEndCallback
   } = useAudio();
+  const { ad, listener, onSongEnded, finish, cancelOffer } = useAdBreak();
+  const playSong = useCallback((song: Song, start = true) => {
+    if (ad) return;
+    cancelOffer();
+    rawPlay(song, start);
+  }, [ad, cancelOffer, rawPlay]);
+  const requestPlayback = useCallback((playing: boolean) => {
+    if (ad) return;
+    cancelOffer();
+    rawRequest(playing);
+  }, [ad, cancelOffer, rawRequest]);
+  const togglePlayPause = useCallback(() => requestPlayback(!playerState.isPlaying), [requestPlayback, playerState.isPlaying]);
 
   const { albums, loading, error: catalogError, retry: retryCatalog } = useMusicLibrary();
 
@@ -98,13 +111,13 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     // track-listen already updates play_count; completion only advances the queue.
-    setOnEndCallback(playbackHandlers.playNextSong);
-  }, [setOnEndCallback, playbackHandlers.playNextSong]);
+    setOnEndCallback(fraction => onSongEnded(fraction, playbackHandlers.playNextSong));
+  }, [setOnEndCallback, playbackHandlers.playNextSong, onSongEnded]);
 
   const value: PlayerContextValue = {
     currentSong, playerState, albums, loading, catalogError, retryCatalog,
     playSong, togglePlayPause, requestPlayback, seekTo, setVolume,
-    toggleRepeat, skipForward, skipBackward, formatTime, setOnEndCallback,
+    toggleRepeat, skipForward, skipBackward, formatTime,
     ...playbackHandlers,
     handleVolumeChange,
     ...playerEffects,
@@ -113,6 +126,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   return (
     <PlayerContext.Provider value={value}>
       {children}
+      {ad && listener && <AdOverlay key={ad.id} ad={ad} session={listener} volume={playerState.volume} onFinish={finish} />}
     </PlayerContext.Provider>
   );
 };

@@ -64,6 +64,7 @@ const ALLOWED_TABLES = new Set([
   "merch_clicks",
   "campaigns",
   "campaign_events",
+  "ad_campaigns",
 ]);
 
 const NO_CREATED_AT = new Set(["artist_profile", "song_genres", "release_tracks"]);
@@ -79,6 +80,9 @@ const ALLOWED_BUCKETS = new Set([
   "song-art",
   "merch-images",
   "event-covers",
+  "sponsor-audio",
+  "sponsor-images",
+  "sponsor-video",
 ]);
 
 Deno.serve(async (req) => {
@@ -106,10 +110,54 @@ Deno.serve(async (req) => {
       auth: { persistSession: false },
     });
 
+    if (op === "ads.settings") {
+      const q = sb.from("ad_settings");
+      const res = payload
+        ? await q.update({
+            enabled: payload.enabled,
+            track_interval: payload.track_interval,
+            session_cap: payload.session_cap,
+            cooldown_seconds: payload.cooldown_seconds,
+          }).eq("id", "site").select().single()
+        : await q.select().eq("id", "site").single();
+      return res.error ? json({ error: "Unable to read or save ad settings." }, 400) : json({ data: res.data });
+    }
+
+    if (op === "ads.report") {
+      const from = new Date(String(payload?.from));
+      const to = new Date(String(payload?.to));
+      if (!(to.getTime() > from.getTime()) || to.getTime() - from.getTime() > 93 * 86400000) {
+        return json({ error: "Select a report range of 93 days or fewer." }, 400);
+      }
+      const { data, error } = await sb.rpc("ad_report", { p_from: from.toISOString(), p_to: to.toISOString() });
+      return error ? json({ error: "Advertisement analytics could not be loaded." }, 400) : json({ data });
+    }
+
+    if (table === "ad_campaigns") {
+      if (!["list", "insert", "update"].includes(op)) return json({ error: "Pause campaigns to retain reporting." }, 400);
+      if (op !== "list") {
+        const { sponsor, title, format, enabled, starts_at, ends_at, duration, media_path, image_path, click_url, priority, session_cap } = payload ?? {};
+        const safePath = (p: unknown) => p == null || (typeof p === "string" && /^[0-9a-f-]{36}\.(mp3|m4a|wav|ogg|mp4|webm|png|jpg|webp)$/i.test(p));
+        const validClick = (u: unknown) => {
+          if (!u) return true;
+          try { const url = new URL(String(u)); return url.protocol === "https:" && !url.username && !url.password; }
+          catch { return false; }
+        };
+        if (!safePath(media_path) || !safePath(image_path) || !validClick(click_url)) return json({ error: "Invalid ad asset or destination." }, 400);
+        const fields = { sponsor, title, format, enabled, starts_at, ends_at, duration, media_path, image_path, click_url, priority, session_cap };
+        const res = op === "insert" ? await sb.from(table).insert(fields).select().single()
+          : await sb.from(table).update(fields).eq("id", id).select().single();
+        return res.error ? json({ error: "Unable to save ad campaign. Check required files, dates, duration and caps." }, 400) : json({ data: res.data });
+      }
+    }
+
     // Storage signed upload URL
     if (op === "storage.signedUploadUrl") {
       if (!ALLOWED_BUCKETS.has(String(bucket))) return json({ error: "Bad bucket" }, 400);
       if (!path || typeof path !== "string") return json({ error: "Bad path" }, 400);
+      if (String(bucket).startsWith("sponsor-") && !/^[0-9a-f-]{36}\.(mp3|m4a|wav|ogg|mp4|webm|png|jpg|webp)$/i.test(path)) {
+        return json({ error: "Invalid ad upload path." }, 400);
+      }
       const { data, error } = await sb.storage.from(bucket).createSignedUploadUrl(path);
       if (error) return json({ error: error.message }, 400);
       const { data: pub } = sb.storage.from(bucket).getPublicUrl(path);

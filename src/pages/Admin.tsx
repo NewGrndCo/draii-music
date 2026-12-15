@@ -13,6 +13,8 @@ const Merch       = lazy(() => import('@/admin/modules/Merch'));
 const Settings    = lazy(() => import('@/admin/modules/Settings'));
 const MailingList = lazy(() => import('@/admin/modules/MailingList'));
 const Revenue     = lazy(() => import('@/admin/modules/Revenue'));
+const Advertising = lazy(() => import('@/admin/modules/Advertising'));
+const AdAnalytics = lazy(() => import('@/admin/modules/AdvertisementAnalytics'));
 const Campaigns   = lazy(() => import('@/admin/modules/Campaigns'));
 
 const Fallback = () => (
@@ -61,7 +63,8 @@ const Admin: React.FC = () => {
         )}
         {tab === 'artists'    && <Artists />}
         {tab === 'genres'     && <Genres />}
-        {tab === 'analytics'  && <Analytics />}
+        {tab === 'analytics'  && <div className="space-y-4"><AdAnalytics /><Analytics /></div>}
+        {tab === 'advertising' && <Advertising />}
         {tab === 'revenue'    && <Revenue />}
         {tab === 'campaigns'  && <Campaigns />}
         {tab === 'events'     && <Events />}

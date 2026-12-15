@@ -6,7 +6,7 @@ export const useAudioEvents = (
   playerState: AudioPlayerState,
   setPlayerState: (stateFn: (prev: AudioPlayerState) => AudioPlayerState) => void
 ) => {
-  const onEndCallback = useRef<() => void>(() => {});
+  const onEndCallback = useRef<(fraction: number) => void>(() => {});
   const repeatRef = useRef(playerState.repeat);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export const useAudioEvents = (
     }
   }, [setPlayerState]);
 
-  const handleSongEnd = useCallback(() => {
+  const handleSongEnd = useCallback((fraction: number) => {
     if (repeatRef.current) return;
     
     setPlayerState(prev => ({
@@ -41,7 +41,7 @@ export const useAudioEvents = (
       isPlaying: false
     }));
     
-    onEndCallback.current();
+    onEndCallback.current(fraction);
   }, [setPlayerState]);
 
   const handlePlaying = useCallback(() => {
@@ -61,7 +61,7 @@ export const useAudioEvents = (
     setPlayerState(prev => ({ ...prev, playbackError: true, isReady: false, isPlaying: false }));
   }, [setPlayerState]);
 
-  const setOnEndCallback = useCallback((callback: () => void) => {
+  const setOnEndCallback = useCallback((callback: (fraction: number) => void) => {
     onEndCallback.current = callback;
   }, []);
 

@@ -2,3 +2,6 @@ project_id = "gvcvlyojtjormummkzbs"
 
 [functions.mailing-signup]
 verify_jwt = false
+
+[functions.advertisements]
+verify_jwt = false

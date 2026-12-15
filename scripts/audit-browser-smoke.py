@@ -27,7 +27,7 @@ PROJECT = dict(id="fixture-project", slug="fixture-project", title="Fixture Proj
 SINGLE = dict(id="fixture-single", slug="fixture-single", title=B["title"], name=B["title"],
               coverArt="/cover.svg", songs=[B], category="single")
 
-def setup(browser, *, required=False, storage_block=None, width=390):
+def setup(browser, *, required=False, storage_block=None, width=390, intercept=None):
     profile = dict(id="fixture-profile", socials={}, frontend_sections=["next_up"],
                    mailing_modal_enabled=False, mailing_required=required)
     context = browser.new_context(viewport={"width": width, "height": 844}, timezone_id="America/New_York",
@@ -50,6 +50,7 @@ def setup(browser, *, required=False, storage_block=None, width=390):
     def mock(route):
         nonlocal signup_count
         url, request = route.request.url, route.request
+        if intercept and intercept(route, payloads): return
         headers = {"access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, x-client-info, content-type, x-supabase-api-version"}
         if url.endswith(".wav") and url.startswith(BASE):
             return route.fulfill(body=AUDIO.getvalue(), content_type="audio/wav")
@@ -140,37 +141,38 @@ def transport(browser, width):
     assert not errors, errors
     ctx.close()
 
-with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"), args=["--no-sandbox"])
-    for width in (390, 1440):
-        transport(browser, width)
-    print("PASS: Phone/desktop library selection, pause/resume, skip, return, same continuing audio, shared URL, single geo request, listen logged after geo failure")
-    for storage in (None, "localStorage"):
-        ctx, page, log, errors = setup(browser, required=True, storage_block=storage)
-        page.goto(BASE + "/track/fixture-a")
-        signup = page.get_by_role("dialog", name="Stay in the loop")
-        expect(signup).to_be_visible()
-        signup.get_by_label("Email", exact=True).fill("fixture@example.test")
-        signup.get_by_role("button", name="Join the list").click()
-        expect(page.get_by_text("Something went wrong. Please try again.")).to_be_visible()
-        signup.get_by_role("button", name="Join the list").click()
-        expect(page.get_by_text("You're on the list", exact=False)).to_be_visible()
-        expect(signup).to_have_count(0)
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"), args=["--no-sandbox"])
+        for width in (390, 1440):
+            transport(browser, width)
+        print("PASS: Phone/desktop library selection, pause/resume, skip, return, same continuing audio, shared URL, single geo request, listen logged after geo failure")
+        for storage in (None, "localStorage"):
+            ctx, page, log, errors = setup(browser, required=True, storage_block=storage)
+            page.goto(BASE + "/track/fixture-a")
+            signup = page.get_by_role("dialog", name="Stay in the loop")
+            expect(signup).to_be_visible()
+            signup.get_by_label("Email", exact=True).fill("fixture@example.test")
+            signup.get_by_role("button", name="Join the list").click()
+            expect(page.get_by_text("Something went wrong. Please try again.")).to_be_visible()
+            signup.get_by_role("button", name="Join the list").click()
+            expect(page.get_by_text("You're on the list", exact=False)).to_be_visible()
+            expect(signup).to_have_count(0)
+            assert not errors, errors
+            ctx.close()
+        print("PASS: Required signup ignores prior dismissal; retry and success work with normal or blocked local storage")
+        ctx, page, log, errors = setup(browser, storage_block="sessionStorage")
+        page.goto(BASE + "/c/fixture")
+        page.wait_for_url("**/?fixture-campaign=1")
+        assert any(name == "campaign-track" and body["code"] == "fixture" for name, body in log), log
         assert not errors, errors
         ctx.close()
-    print("PASS: Required signup ignores prior dismissal; retry and success work with normal or blocked local storage")
-    ctx, page, log, errors = setup(browser, storage_block="sessionStorage")
-    page.goto(BASE + "/c/fixture")
-    page.wait_for_url("**/?fixture-campaign=1")
-    assert any(name == "campaign-track" and body["code"] == "fixture" for name, body in log), log
-    assert not errors, errors
-    ctx.close()
-    print("PASS: Campaign uses configured destination when session storage is blocked")
-    ctx, page, log, errors = setup(browser)
-    page.goto(BASE + "/admin")
-    expect(page.get_by_text("1 captured")).to_be_visible()
-    expect(page.get_by_text("Today fixture")).to_be_visible()
-    assert not errors, errors
-    ctx.close()
-    print("PASS: Dashboard 24-hour count excludes stale/future rows and includes today’s show")
-    browser.close()
+        print("PASS: Campaign uses configured destination when session storage is blocked")
+        ctx, page, log, errors = setup(browser)
+        page.goto(BASE + "/admin")
+        expect(page.get_by_text("1 captured")).to_be_visible()
+        expect(page.get_by_text("Today fixture")).to_be_visible()
+        assert not errors, errors
+        ctx.close()
+        print("PASS: Dashboard 24-hour count excludes stale/future rows and includes today’s show")
+        browser.close()

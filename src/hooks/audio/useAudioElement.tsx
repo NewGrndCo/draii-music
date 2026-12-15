@@ -89,7 +89,11 @@ export const useAudioElement = (
     on('loadstart', events.handleLoadStart);
     on('canplay', events.handleCanPlay);
     on('playing', () => { clearTimer(); events.handlePlaying(); });
-    on('ended', events.handleSongEnd);
+    on('ended', () => {
+      let covered = 0;
+      for (let i = 0; i < audio.played.length; i++) covered += audio.played.end(i) - audio.played.start(i);
+      events.handleSongEnd(Number.isFinite(audio.duration) && audio.duration > 0 ? covered / audio.duration : 0);
+    });
     const stalled = () => {
       if (!intent.current || timer !== undefined) return;
       events.handleLoadStart();
