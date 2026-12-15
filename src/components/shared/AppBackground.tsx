@@ -138,14 +138,6 @@ const AppBackground: React.FC<AppBackgroundProps> = ({
         secondColor: "70, 210, 110",
         thirdColor: "100, 255, 150",
       };
-    } else if (gradientColor.includes('amber') || gradientColor.includes('yellow') || gradientColor.includes('orange')) {
-      return {
-        gradientBackgroundStart: "rgb(122, 72, 0)",
-        gradientBackgroundEnd: "rgb(82, 41, 0)",
-        firstColor: "255, 190, 33",
-        secondColor: "255, 160, 74",
-        thirdColor: "255, 220, 100",
-      };
     } else {
       return {
         gradientBackgroundStart: "rgb(28, 0, 82)",
@@ -167,6 +159,7 @@ const AppBackground: React.FC<AppBackgroundProps> = ({
         firstColor={gradientColors.firstColor}
         secondColor={gradientColors.secondColor}
         thirdColor={gradientColors.thirdColor}
+        fifthColor="100, 100, 200"
         blendingValue="soft-light"
         interactive={false}
         className="fixed top-0 left-0 w-full h-full z-0"
