@@ -179,6 +179,50 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_access_attempts: {
+        Row: {
+          attempt_key: string
+          hits: number
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_key: string
+          hits: number
+          window_start: string
+        }
+        Update: {
+          attempt_key?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
+      admin_access_config: {
+        Row: {
+          demo_digest: string | null
+          demo_revision: number
+          id: boolean
+          owner_digest: string | null
+          owner_revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          demo_digest?: string | null
+          demo_revision?: number
+          id?: boolean
+          owner_digest?: string | null
+          owner_revision?: number
+        }
+        Update: {
+          demo_digest?: string | null
+          demo_revision?: number
+          id?: boolean
+          owner_digest?: string | null
+          owner_revision?: number
+        }
+        Relationships: []
+      }
       artist_profile: {
         Row: {
           artist_image_url: string | null
@@ -1022,6 +1066,10 @@ export type Database = {
         }[]
       }
       ad_reserve: { Args: { p_session: string }; Returns: Json }
+      admin_access_take_attempt: {
+        Args: { p_key: string; p_limit: number }
+        Returns: boolean
+      }
       slugify: { Args: { input: string }; Returns: string }
     }
     Enums: {
