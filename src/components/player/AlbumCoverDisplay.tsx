@@ -16,7 +16,7 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
   loading,
   horizontalMode = false,
 }) => {
-  const { playNextSong, playPreviousSong, openLibrary, albums, playerState, gradientColor } = usePlayer();
+  const { playNextSong, playPreviousSong, openLibrary, albums, playerState } = usePlayer();
   const showPlaybackGlow = !!currentSong && playerState.hasStartedPlayback && playerState.isReady && playerState.isPlaying && !playerState.playbackError;
   const openCurrentRelease = useCallback(() => {
     if (!currentSong) return;
@@ -104,7 +104,7 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
           )}
         </div>
       )}
-      {showPlaybackGlow && <span aria-hidden="true" className={cn('player-cover-playback-glow bg-gradient-to-r', gradientColor)} />}
+      {showPlaybackGlow && <span aria-hidden="true" className="player-cover-playback-glow" />}
     </div>
   );
 };
