@@ -23,7 +23,14 @@ export const useSongStats = (currentSong: Song | null) => {
   const [playCount, setPlayCount] = useState<number>(0);
   const [likesCount, setLikesCount] = useState<number>(0);
   const [liked, setLiked] = useState<boolean>(false);
-  const [heartAnimation, setHeartAnimation] = useState(false);
+  const [likePulseSongId, setLikePulseSongId] = useState<string | null>(null);
+  const heartAnimation = likePulseSongId !== null && likePulseSongId === currentSong?.id;
+
+  useEffect(() => {
+    if (likePulseSongId === null) return;
+    const timer = window.setTimeout(() => setLikePulseSongId(null), 620);
+    return () => window.clearTimeout(timer);
+  }, [likePulseSongId]);
 
   // Load fresh DB values + subscribe to realtime updates for the current song
   useEffect(() => {
@@ -34,6 +41,7 @@ export const useSongStats = (currentSong: Song | null) => {
     setPlayCount(currentSong.playCount || 0);
     setLikesCount(currentSong.likesCount || 0);
     setLiked(!!readLikedSet()[songId]);
+    setLikePulseSongId(null);
 
     // Skip network work entirely when tab is hidden (egress saver)
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
@@ -77,11 +85,12 @@ export const useSongStats = (currentSong: Song | null) => {
     const likedSet = readLikedSet();
     const wasLiked = !!likedSet[songId];
 
-    if (wasLiked) delete likedSet[songId];
-    else {
+    if (wasLiked) {
+      delete likedSet[songId];
+      setLikePulseSongId(null);
+    } else {
       likedSet[songId] = true;
-      setHeartAnimation(true);
-      setTimeout(() => setHeartAnimation(false), 1000);
+      setLikePulseSongId(songId);
     }
     writeLikedSet(likedSet);
     setLiked(!wasLiked);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Heart, AudioLines } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import './song-like-pulse.css';
 
 export interface ActionButtonsProps {
   liked: boolean;
@@ -32,17 +33,21 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
 
       <div className="flex items-center space-x-1.5" data-swipe-action="like">
         <button
+          type="button"
           onClick={toggleLike}
+          aria-pressed={liked}
           className={cn(
-            'relative group transition-colors flex items-center',
-            liked ? 'text-red-500' : 'text-white/70 hover:text-white'
+            'song-like-button relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-300',
+            liked && heartAnimation && 'song-like-button--celebrate',
+            liked ? 'text-pink-400' : 'text-white/70 hover:text-white'
           )}
           title={liked ? 'Unlike' : 'Like'}
         >
           <Heart
             size={18}
+            aria-hidden="true"
             fill={liked ? 'currentColor' : 'none'}
-            className={cn('transition-transform', heartAnimation ? 'animate-heart-pulse' : '')}
+            className="song-like-heart relative z-10"
           />
         </button>
         <span className="text-sm text-white/70">{formatCount(likesCount)}</span>
