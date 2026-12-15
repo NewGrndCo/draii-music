@@ -4,6 +4,11 @@ import { SITE_URL } from '../lib/siteUrl';
 
 export { sharedTarget } from '../lib/musicShareTarget';
 
+// The rich link preview already carries the title and artwork.
+export const DEFAULT_MUSIC_SHARE_MESSAGE = 'Give this a listen when you get a chance.';
+export const MUSIC_SHARE_MESSAGE_MAX = 240;
+export const getMusicShareMessage = (message?: string | null): string => message?.trim() || DEFAULT_MUSIC_SHARE_MESSAGE;
+
 // Distinguish recordings from projects even when their slugs are the same.
 export const generateShareLink = (song: Song): string =>
   song ? `${SITE_URL}/track/${encodeURIComponent(musicShareKey(song.slug, song.id))}` : '';

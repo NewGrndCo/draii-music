@@ -17,10 +17,12 @@ export interface ArtistProfile {
   mailing_modal_enabled: boolean;
   mailing_required: boolean;
   default_cover_url: string | null;
+  share_message: string | null;
 }
 
 const DEFAULT_SECTIONS = ['trending', 'next_up', 'events', 'merch', 'about'];
 const PROFILE_CACHE_KEY = 'artist-profile-cache-v2';
+const PROFILE_COLUMNS = 'id,bio,socials,player_layout,frontend_sections,logo_url,location,footer_text,detailed_bio,artist_image_url,support_fund_enabled,stripe_payment_link,mailing_modal_enabled,mailing_required,default_cover_url';
 const PROFILE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const normalize = (data: any): ArtistProfile => {
@@ -43,6 +45,7 @@ const normalize = (data: any): ArtistProfile => {
     mailing_modal_enabled: data.mailing_modal_enabled ?? true,
     mailing_required: data.mailing_required ?? false,
     default_cover_url: data.default_cover_url ?? null,
+    share_message: data.share_message ?? null,
   };
 };
 
@@ -67,11 +70,10 @@ export const useArtistProfile = () => {
     } catch { /* ignore */ }
 
     (async () => {
-      const { data } = await (supabase as any)
-        .from('artist_profile')
-        .select('id,bio,socials,player_layout,frontend_sections,logo_url,location,footer_text,detailed_bio,artist_image_url,support_fund_enabled,stripe_payment_link,mailing_modal_enabled,mailing_required,default_cover_url')
-        .limit(1)
-        .maybeSingle();
+      const query = (columns: string) => (supabase as any).from('artist_profile').select(columns).limit(1).maybeSingle();
+      const result = await query(PROFILE_COLUMNS + ',share_message');
+      // Older preview databases may not have applied the optional share setting yet.
+      const { data } = result.error?.code === '42703' ? await query(PROFILE_COLUMNS) : result;
       if (!alive) return;
       if (data) {
         const normalized = normalize(data);

@@ -1,7 +1,8 @@
+import { useArtistProfile } from '@/hooks/useArtistProfile';
 import { Play, Shuffle, Share2 } from 'lucide-react';
 import type { Album, Song } from '@/data/musicData';
 import AppleStyleSongRow from './AppleStyleSongRow';
-import { copyToClipboard, generateAlbumShareLink } from '@/utils/shareUtils';
+import { copyToClipboard, generateAlbumShareLink, getMusicShareMessage } from '@/utils/shareUtils';
 import { toast } from 'sonner';
 import SmartCover from '@/components/shared/SmartCover';
 
@@ -10,13 +11,14 @@ export default function AlbumDetail({ album, onSelectSong, inline = false }: {
   onSelectSong: (song: Song) => void;
   inline?: boolean;
 }) {
+  const { profile } = useArtistProfile();
   const tracks = album.songs || [];
   const share = async () => {
     const url = generateAlbumShareLink(album);
     try {
       if (navigator.share) {
         try {
-          await navigator.share({ title: album.title, text: `${album.title} — ${album.artist}`, url });
+          await navigator.share({ title: album.title, text: getMusicShareMessage(profile?.share_message), url });
           return;
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -31,7 +33,7 @@ export default function AlbumDetail({ album, onSelectSong, inline = false }: {
 
   return <article aria-label={album.title} className="space-y-4">
     <div className={inline ? 'text-center' : 'flex items-center gap-4 rounded-2xl border border-white/10 p-3 sm:p-5'}>
-      {!inline && <SmartCover src={album.coverArt} alt={album.title}
+      {!inline && <SmartCover src={album.coverArt} priority alt={album.title}
         className="h-24 w-24 shrink-0 rounded-xl object-cover ring-1 ring-white/15 sm:h-36 sm:w-36" />}
       <div aria-live={inline ? 'polite' : undefined} aria-atomic={inline ? true : undefined} className="min-w-0">
         <h2 className="break-words text-[clamp(1.4rem,5vw,2.125rem)] font-bold leading-tight tracking-tight">{album.title}</h2>

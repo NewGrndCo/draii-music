@@ -237,6 +237,7 @@ export type Database = {
           mailing_modal_enabled: boolean
           mailing_required: boolean
           player_layout: string
+          share_message: string | null
           socials: NonNullable<Json>
           stripe_payment_link: string | null
           support_fund_enabled: boolean
@@ -256,6 +257,7 @@ export type Database = {
           mailing_modal_enabled?: boolean
           mailing_required?: boolean
           player_layout?: string
+          share_message?: string | null
           socials?: NonNullable<Json>
           stripe_payment_link?: string | null
           support_fund_enabled?: boolean
@@ -274,6 +276,7 @@ export type Database = {
           mailing_modal_enabled?: boolean
           mailing_required?: boolean
           player_layout?: string
+          share_message?: string | null
           socials?: NonNullable<Json>
           stripe_payment_link?: string | null
           support_fund_enabled?: boolean

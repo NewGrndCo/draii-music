@@ -1,10 +1,12 @@
 import React, { lazy, Suspense, useEffect, useRef } from 'react';
 import { ChevronUp, Pause, Play, SkipForward } from 'lucide-react';
 import SmartCover from '@/components/shared/SmartCover';
+import { canWarmLibrary, isLibraryProject } from '@/lib/libraryArtwork';
 import { getLibraryLayout } from '@/lib/libraryLayout';
 import { usePlayer } from '../../contexts/PlayerContext';
 
-const MusicLibrary = lazy(() => import('../MusicLibrary'));
+const loadMusicLibrary = () => import('../MusicLibrary');
+const MusicLibrary = lazy(loadMusicLibrary);
 
 function LibraryMiniPlayer({ onOpenPlayer }: { onOpenPlayer: () => void }) {
   const { currentSong, playerState, togglePlayPause, playNextSong } = usePlayer();
@@ -34,6 +36,28 @@ function LibraryMiniPlayer({ onOpenPlayer }: { onOpenPlayer: () => void }) {
 const DialogsContainer: React.FC<{ sections?: string[] }> = ({ sections }) => {
   const { albums, loading, showLibrary, closeLibrary, playSong, libraryAlbumSlug, recentSongs } = usePlayer();
   const returnToPlayer = useRef(false);
+  const warmedCover = useRef<HTMLImageElement | null>(null);
+  const firstCover = albums.find(isLibraryProject)?.coverArt;
+  useEffect(() => {
+    if (!firstCover || loading || showLibrary || !canWarmLibrary()) return;
+    // Fetch only the first public project cover, after the player has drawn.
+    // Keep the app's original URL so the active cover can reuse the request.
+    const warm = () => {
+      if (document.visibilityState === 'hidden' || warmedCover.current) return;
+      void loadMusicLibrary().catch(() => {});
+      const image = new Image();
+      image.setAttribute('fetchpriority', 'low');
+      image.decoding = 'async';
+      image.src = firstCover;
+      warmedCover.current = image;
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 1800 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 600);
+    return () => window.clearTimeout(id);
+  }, [firstCover, loading, showLibrary]);
   useEffect(() => {
     if (showLibrary || !returnToPlayer.current) return;
     returnToPlayer.current = false;

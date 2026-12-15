@@ -77,7 +77,7 @@ export default function ReleaseCoverFlow({ albums, active, select }: {
                 '--side': Math.sign(distance), '--steps': Math.abs(distance),
                 '--depth': 10 - Math.abs(distance),
               } as CSSProperties}>
-              <SmartCover src={album.coverArt} className="size-full rounded-[inherit] object-cover" />
+              <SmartCover src={album.coverArt} priority={distance === 0} className="size-full rounded-[inherit] object-cover" />
             </button>;
           })}
         </div>

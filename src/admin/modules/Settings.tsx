@@ -1,3 +1,4 @@
+import { DEFAULT_MUSIC_SHARE_MESSAGE, getMusicShareMessage, MUSIC_SHARE_MESSAGE_MAX } from '@/utils/shareUtils';
 import AccessSettings from './AccessSettings';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -22,6 +23,7 @@ interface Profile {
   logo_url: string | null;
   location: string;
   footer_text: string;
+  share_message: string;
   detailed_bio: string;
   artist_image_url: string | null;
   mailing_modal_enabled: boolean;
@@ -45,7 +47,7 @@ const socialFields = [
 ] as const;
 const editableFields = [
   'bio', 'socials', 'frontend_sections', 'logo_url', 'location', 'footer_text', 'detailed_bio',
-  'artist_image_url', 'mailing_modal_enabled', 'mailing_required',
+  'artist_image_url', 'mailing_modal_enabled', 'mailing_required', 'share_message',
 ] as const;
 type AssetKey = 'logo_url' | 'artist_image_url';
 const assetKeys: AssetKey[] = ['logo_url', 'artist_image_url'];
@@ -56,6 +58,7 @@ function normalize(row: Profile): Profile {
   return {
     id: row.id, bio: row.bio ?? '', socials: row.socials ?? {}, frontend_sections: sections,
     logo_url: row.logo_url ?? null, location: row.location ?? '', footer_text: row.footer_text ?? '',
+    share_message: row.share_message ?? '',
     detailed_bio: row.detailed_bio ?? '', artist_image_url: row.artist_image_url ?? null,
     mailing_modal_enabled: row.mailing_modal_enabled ?? true, mailing_required: row.mailing_required ?? false,
     support_fund_enabled: row.support_fund_enabled ?? true, stripe_payment_link: row.stripe_payment_link ?? null,
@@ -133,6 +136,7 @@ export default function Settings() {
     if (!profile || !saved || !isDirty || saving) return;
     const payload: Record<string, unknown> = {};
     for (const key of changed) payload[key] = profile[key];
+    if (changed.includes('share_message')) payload.share_message = profile.share_message.trim() || null;
     if (changed.includes('socials')) {
       const socials = { ...profile.socials };
       for (const [key, label] of socialFields) {
@@ -260,6 +264,16 @@ export default function Settings() {
             <Switch className="data-[state=checked]:!bg-violet-600 data-[state=unchecked]:!bg-white/15" checked={profile.mailing_required} disabled={saving} onCheckedChange={(enabled) => change('mailing_required', enabled)} />
           </label>
           {profile.mailing_required && <p className="text-xs text-amber-200">Required signup overrides the optional prompt.</p>}
+        </Panel>
+        <Panel title="Share message" help="Prefills the text when someone shares a song or project from the site. The link preview still uses the original title and artwork.">
+          <Label htmlFor="settings-share-message">Default share message</Label>
+          <Textarea id="settings-share-message" rows={3} maxLength={MUSIC_SHARE_MESSAGE_MAX} value={profile.share_message}
+            placeholder={DEFAULT_MUSIC_SHARE_MESSAGE} disabled={saving} className={inputStyle}
+            onChange={(e) => change('share_message', e.target.value)} />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/65">
+            <span>Leave blank to use the default.</span><span>{profile.share_message.length}/{MUSIC_SHARE_MESSAGE_MAX}</span>
+          </div>
+          <p className="whitespace-pre-wrap break-words rounded-xl border border-white/10 p-3 text-sm text-white/80">{getMusicShareMessage(profile.share_message)}</p>
         </Panel>
         <Panel title="Artist support" help="The public support button needs both an enabled Support Fund and a configured Stripe checkout link. Edit these under Revenue → Support Fund.">
           <p className="rounded-xl border border-white/10 p-3 text-sm text-white/80">

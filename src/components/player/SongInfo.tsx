@@ -1,8 +1,9 @@
+import { useArtistProfile } from '@/hooks/useArtistProfile';
 
 import React from 'react';
 import { Song } from '../../data/musicData';
 import { Share2 } from 'lucide-react';
-import { generateShareLink, copyToClipboard } from '../../utils/shareUtils';
+import { generateShareLink, copyToClipboard, getMusicShareMessage } from '../../utils/shareUtils';
 import { toast } from 'sonner';
 
 interface SongInfoProps {
@@ -27,12 +28,13 @@ const SongInfo: React.FC<SongInfoProps> = ({
   formatTime,
   duration
 }) => {
+  const { profile } = useArtistProfile();
   const handleShare = async () => {
     if (!currentSong) return;
     const shareLink = generateShareLink(currentSong);
     const shareData: ShareData = {
       title: currentSong.title,
-      text: `${currentSong.title} — ${currentSong.artist}`,
+      text: getMusicShareMessage(profile?.share_message),
       url: shareLink,
     };
     try {

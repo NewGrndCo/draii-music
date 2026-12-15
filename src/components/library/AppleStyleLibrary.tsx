@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Search, X } from 'lucide-react';
 import type { Album, Song } from '@/data/musicData';
+import { isLibraryProject } from '@/lib/libraryArtwork';
 import SmartCover from '@/components/shared/SmartCover';
 import { cn } from '@/lib/utils';
 import type { getLibraryLayout } from '@/lib/libraryLayout';
@@ -19,14 +20,13 @@ interface Props {
   recentSongs: Song[];
 }
 
-const RELEASE_TYPES = new Set(['album', 'ep', 'compilation', 'collaboration', 'mixtape']);
 const BROWSE_TABS = { projects: 'Projects', singles: 'Singles' } as const;
 const FILTERS = { all: 'All singles', collabs: 'Collabs', recent: 'Recently Played' } as const;
 
-function AlbumCard({ album, onOpen }: { album: Album; onOpen: () => void }) {
+function AlbumCard({ album, onOpen, priority }: { album: Album; onOpen: () => void; priority: boolean }) {
   return <button type="button" onClick={onOpen}
     className="flex min-w-0 flex-col gap-2 rounded-xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300">
-    <SmartCover src={album.coverArt} className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/10" />
+    <SmartCover src={album.coverArt} priority={priority} className="aspect-square w-full rounded-xl object-cover ring-1 ring-white/10" />
     <span className="w-full min-w-0 px-0.5">
       <span className="block truncate text-sm font-semibold">{album.title}</span>
       <span className="block truncate text-xs uppercase tracking-wide text-white/65">
@@ -62,9 +62,7 @@ export default function AppleStyleLibrary({ albums, onSelectSong, onClose, isVis
   }, [isVisible]);
 
   const term = query.trim().toLowerCase();
-  const releases = useMemo(() => albums.filter(album => album.id !== 'singles-pool' && album.songs.length
-    && RELEASE_TYPES.has((album.type || album.songs[0]?.category || '').toLowerCase())
-    && (!term || [album.title, album.artist].some(value => value.toLowerCase().includes(term)))), [albums, term]);
+  const releases = useMemo(() => albums.filter(album => isLibraryProject(album) && (!term || [album.title, album.artist].some(value => value.toLowerCase().includes(term)))), [albums, term]);
   const singles = useMemo(() => {
     const byId = new Map<string, Song>();
     for (const album of albums) {
@@ -147,7 +145,7 @@ export default function AppleStyleLibrary({ albums, onSelectSong, onClose, isVis
           </>
         ) : !selected ? <Empty query={query} kind="projects" clear={() => changeQuery('')} /> : layout === 'grid' ? (
           <div className="grid grid-cols-2 gap-4 pt-3 sm:grid-cols-3 lg:grid-cols-4">
-            {releases.map(album => <AlbumCard key={album.id} album={album} onOpen={() => {
+            {releases.map((album, index) => <AlbumCard key={album.id} album={album} priority={index === 0} onOpen={() => {
               savedBrowseScroll.current = viewport.current?.scrollTop || 0;
               setDetailId(album.id);
             }} />)}

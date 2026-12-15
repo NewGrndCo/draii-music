@@ -7,6 +7,7 @@ interface Props {
   alt?: string;
   className?: string;
   iconClassName?: string;
+  priority?: boolean;
 }
 
 /**
@@ -15,7 +16,7 @@ interface Props {
  * are empty), it renders a clean music icon — never the browser's broken-file
  * icon.
  */
-const SmartCover: React.FC<Props> = ({ src, fallback, alt = '', className = '', iconClassName = '' }) => {
+const SmartCover: React.FC<Props> = ({ src, fallback, alt = '', className = '', iconClassName = '', priority = false }) => {
   const [errored, setErrored] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
 
@@ -36,7 +37,8 @@ const SmartCover: React.FC<Props> = ({ src, fallback, alt = '', className = '', 
     <img
       src={effective}
       alt={alt}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      {...(priority ? { fetchpriority: 'high' } : {})}
       decoding="async"
       className={className}
       onError={() => {

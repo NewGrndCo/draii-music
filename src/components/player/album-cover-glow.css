@@ -1,0 +1,18 @@
+.player-cover-playback-glow {
+  position: absolute;
+  inset: auto 0 0;
+  height: 20%;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 58% 95% at 50% 103%, #000, transparent 100%);
+  opacity: 0.2;
+  animation: player-cover-pulse 3s ease-in-out infinite;
+}
+
+@keyframes player-cover-pulse {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.32; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-cover-playback-glow { animation: none; }
+}
