@@ -143,6 +143,10 @@ export default function AdOverlay({ ad, session, volume, onFinish }: {
   };
   const progress = Math.min(100, position / (ad.duration * 10));
   const remain = Math.max(0, Math.ceil(ad.duration - position / 1000));
+  const sponsorUrl = ad.clickUrl && /^https:\/\//i.test(ad.clickUrl) ? ad.clickUrl : null;
+  const image = ad.image ? <img src={ad.image} onLoad={() => setImageReady(true)} onError={() => finish('error')}
+    alt={`${ad.sponsor} advertisement`} className="block w-full max-h-[42dvh] min-h-24 object-contain" /> : null;
+  const targetProps = { target: '_blank', rel: 'noopener noreferrer sponsored', onClick: () => send('click') };
 
   return <Dialog.Root open onOpenChange={open => { if (!open) finish('dismissed'); }}>
     <Dialog.Portal>
@@ -159,12 +163,12 @@ export default function AdOverlay({ ad, session, volume, onFinish }: {
         </header>
         <div ref={setVisual} className="relative bg-[#1e1640] overflow-hidden">
           {ad.format === 'video' ? <video {...mediaProps} playsInline ref={attachMedia} className="w-full max-h-[42dvh] min-h-24 object-contain" />
-            : ad.image ? <img src={ad.image} onLoad={() => setImageReady(true)} onError={() => finish('error')}
-                alt={`${ad.sponsor} advertisement`} className="w-full max-h-[42dvh] min-h-24 object-contain" />
+            : image ? (sponsorUrl ? <a href={sponsorUrl} {...targetProps} aria-label={`Visit ${ad.sponsor} from ad artwork`}
+                className="block focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-300">{image}</a> : image)
             : <div className="grid place-items-center min-h-24 py-6 text-violet-200" aria-hidden><Radio size={44}/></div>}
           {ad.media && ad.format !== 'video' && <audio {...mediaProps} ref={attachMedia} />}
           <div role="progressbar" aria-label="Advertisement progress" aria-valuemin={0} aria-valuemax={100}
-            aria-valuenow={Math.round(progress)} className="absolute bottom-0 inset-x-0 h-1.5 bg-black/60">
+            aria-valuenow={Math.round(progress)} className="pointer-events-none absolute bottom-0 inset-x-0 h-1.5 bg-black/60">
             <div className="h-full bg-violet-400 transition-[width] duration-150" style={{ width: `${progress}%` }} />
           </div>
         </div>
@@ -173,8 +177,7 @@ export default function AdOverlay({ ad, session, volume, onFinish }: {
             {paused || prompt ? <Play size={17}/> : <Pause size={17}/>}
           </button>
           <span className="text-white/70 tabular-nums">{prompt ? 'Tap play to start' : `${remain}s remaining`}</span>
-          {ad.clickUrl && /^https:\/\//i.test(ad.clickUrl) && <a href={ad.clickUrl} rel="noopener noreferrer sponsored" target="_blank"
-            onClick={() => send('click')} className="ml-auto flex items-center gap-1 rounded-full px-3 py-2 bg-violet-500/25 text-violet-100">
+          {sponsorUrl && <a href={sponsorUrl} {...targetProps} className="ml-auto flex items-center gap-1 rounded-full px-3 py-2 bg-violet-500/25 text-violet-100">
             Sponsor site <ArrowUpRight size={15}/>
           </a>}
         </footer>

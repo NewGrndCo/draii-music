@@ -49,7 +49,7 @@ REPORT = dict(campaign_id='test',sponsor=CAMPAIGN['sponsor'],title=CAMPAIGN['tit
               starts=140,qualified=126,completions=108,q25=121,q50=117,q75=112,clicks=12,sessions=90,errors=3,dismissed=15,
               seconds=1920,visible_impressions=107,audible_impressions=126)
 
-def interceptor(fmt, *, turned_off=False, fetch_fail=False, asset_fail=False):
+def interceptor(fmt, *, turned_off=False, fetch_fail=False, asset_fail=False, no_link=False):
     offered = False
     settings=dict(enabled=not turned_off,track_interval=1,session_cap=3,cooldown_seconds=180)
     def intercept(route,log):
@@ -58,6 +58,8 @@ def interceptor(fmt, *, turned_off=False, fetch_fail=False, asset_fail=False):
         if req.method=='OPTIONS': return False
         if url in (BASE+'/fixture-a.wav',BASE+'/fixture-b.wav'):
             route.fulfill(body=song,content_type='audio/wav'); return True
+        if url==BASE+'/sponsor-destination':
+            route.fulfill(body='<title>Fixture sponsor booking</title>',content_type='text/html'); return True
         if url==BASE+'/sponsor-art.svg':
             route.fulfill(body=creative,content_type='image/svg+xml'); return True
         if url==BASE+'/sponsor.wav' or url==BASE+'/sponsor.mp4':
@@ -71,7 +73,7 @@ def interceptor(fmt, *, turned_off=False, fetch_fail=False, asset_fail=False):
                     route.fulfill(status=503,json={'error':'fixture'},headers=HEADERS); return True
                 ad=dict(id='ad-fixture',format=fmt,sponsor=CAMPAIGN['sponsor'],title=CAMPAIGN['title'],duration=5,
                     media=None if fmt=='image' else BASE+('/sponsor.mp4' if fmt=='video' else '/sponsor.wav'),
-                    image=BASE+'/sponsor-art.svg' if fmt in ('image','audio_image') else None,clickUrl="https://example.test")
+                    image=BASE+'/sponsor-art.svg' if fmt in ('image','audio_image') else None,clickUrl=None if no_link else BASE.replace('http:','https:')+'/sponsor-destination')
                 data={'ad':None if offered else ad}
                 offered=True
             else: data={'ok':True}
@@ -101,6 +103,12 @@ def player_case(browser,fmt,**kwargs):
         expect(player.get_by_role('heading',name=audit.B['title'],exact=True)).to_be_visible(timeout=6000)
         expect(dialog).to_have_count(0)
         assert not any(name=='ad:event' for name,_ in log),log
+    elif kwargs.get('no_link'):
+        expect(dialog).to_be_visible(timeout=8000)
+        expect(dialog.locator('img')).to_be_visible()
+        expect(dialog.get_by_role('link')).to_have_count(0)
+        dialog.get_by_role('button',name='Dismiss advertisement').click()
+        expect(player.get_by_role('heading',name=audit.B['title'],exact=True)).to_be_visible()
     elif kwargs.get('asset_fail'):
         expect(player.get_by_role('heading',name=audit.B['title'],exact=True)).to_be_visible(timeout=10000)
         assert any(name=='ad:event' and b['event']=='error' for name,b in log),log
@@ -116,7 +124,18 @@ def player_case(browser,fmt,**kwargs):
             print(page.locator('body').inner_text(),log,errs,flush=True)
             raise
         assert page.evaluate('window.auditCurrentAudio.paused')
-        if fmt=='audio_image': page.screenshot(path=OUT/'Artist_Node_Ad_Listener_Mobile.png')
+        if fmt in ('audio_image','image'):
+            if fmt=='audio_image': page.screenshot(path=OUT/'Artist_Node_Ad_Listener_Mobile.png')
+            art=dialog.get_by_role('link',name=f"Visit {CAMPAIGN['sponsor']} from ad artwork")
+            target=BASE.replace('http:','https:')+'/sponsor-destination'
+            expect(art).to_have_attribute('href',target)
+            expect(dialog.get_by_role('link',name='Sponsor site')).to_have_attribute('href',target)
+            ctx.route(target, lambda route:route.fulfill(body='<title>Fixture sponsor booking</title>',content_type='text/html'))
+            with ctx.expect_page() as landing:
+                art.get_by_role('img').click()
+            expect(landing.value).to_have_title('Fixture sponsor booking')
+            landing.value.close()
+            assert any(name=='ad:event' and b['event']=='click' for name,b in log),log
         if fmt=='video': expect(dialog.locator('video')).to_be_visible()
         if fmt=='audio':
             dialog.get_by_role('button',name='Pause advertisement').click()
@@ -140,6 +159,8 @@ with sync_playwright() as pw:
         player_case(browser,'audio',**{option:True})
         print('PASS',option,flush=True)
 
+    player_case(browser,'image',no_link=True)
+    print('PASS no destination leaves artwork unlinked',flush=True)
     ctx,page,log,errs=audit.setup(browser,intercept=interceptor('image',turned_off=True))
     page.goto(BASE)
     player=page.get_by_role('region',name='Main music player')

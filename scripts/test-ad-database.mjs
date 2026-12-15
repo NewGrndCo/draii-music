@@ -10,6 +10,7 @@ await db.exec(`
 `);
 const migrations = new URL('../supabase/migrations/',import.meta.url);
 await db.exec(readFileSync(new URL(readdirSync(migrations).find(n=>n.endsWith('_sponsor_pilot.sql')),migrations),'utf8'));
+await db.exec(readFileSync(new URL(readdirSync(migrations).find(n=>n.endsWith('_sponsor_art_clicks.sql')),migrations),'utf8'));
 const s = '11111111-1111-1111-1111-111111111111';
 const x = '22222222-2222-2222-2222-222222222222';
 const scalar = async (sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
@@ -34,6 +35,10 @@ const event = (name, played=0, visible=played, session=s, id=a.delivery_id) =>
   scalar("select public.ad_measure($1,$2,$3,$4,$4,$5,0)",[session,id,name,played,visible]);
 assert.equal(await event('complete',5000),false,'cannot complete before start');
 assert.equal(await event('start',0,0,x),false,'delivery is bound to session');
+assert.equal(await event('click',0,0,x),false,'another session cannot record a click');
+assert.equal(await event('click',5000,5000),true,'artwork can be clicked before playback');
+const preStart = (await db.query("select started_at, played_ms, qualified_ms from public.ad_deliveries where id=$1",[a.delivery_id])).rows[0];
+assert.deepEqual(preStart,{started_at:null,played_ms:0,qualified_ms:0},'click alone never produces a start or impression');
 assert.equal(await event('start'),true);
 assert.equal(await event('complete',5000),false,'cannot complete before enough wall time');
 await db.query("update public.ad_deliveries set started_at=now()-interval '5 seconds' where id=$1",[a.delivery_id]);

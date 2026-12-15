@@ -154,7 +154,7 @@ export default function Advertising() {
             <Field title="Ends (optional)"><input className={input} type="datetime-local" value={localDate(edit.ends_at)} onChange={e=>field('ends_at',utcDate(e.target.value))} /></Field>
             <Field title="Priority (1–10; highest first)"><input className={input} type="number" min={1} max={10} required value={edit.priority} onChange={e=>field('priority',e.target.valueAsNumber)} /></Field>
             <Field title="Campaign cap per session"><input className={input} type="number" min={1} max={20} required value={edit.session_cap} onChange={e=>field('session_cap',e.target.valueAsNumber)} /></Field>
-            <div className="sm:col-span-2"><Field title="Sponsor destination (optional)"><input type="url" className={input} placeholder="https://…" value={edit.click_url??''} onChange={e=>field('click_url',e.target.value||null)} /></Field></div>
+            <div className="sm:col-span-2"><Field title="Sponsor destination URL (optional)"><input type="url" className={input} placeholder="https://…" value={edit.click_url??''} onChange={e=>field('click_url',e.target.value||null)} /><span className="block text-xs text-white/60">Listeners can tap the ad artwork or the Sponsor site button to open this link.</span></Field></div>
           </fieldset>
           <button className={button} disabled={busy}><Save size={16}/> {busy ? 'Saving…' : 'Save campaign'}</button>
           <p className="text-xs text-white/55">Pause instead of deleting to preserve reporting. Active changes apply to future deliveries.</p>
