@@ -62,7 +62,7 @@ const PlayerLayoutUI: React.FC<PlayerLayoutUIProps> = ({
             </div>}
           
           {/* Player content */}
-          <div className="p-5 px-[12px] py-[10px] phone-landscape-content">
+          <div className="px-3 pb-2.5 pt-[18px] phone-landscape-content">
             {children}
           </div>
         </div>

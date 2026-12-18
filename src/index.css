@@ -467,7 +467,7 @@ select {
 
 #main-music-player :is(
   .player-transport > button,
-  .player-library-button,
+  .player-library-button > span,
   button[aria-label="Share song"],
   button[aria-label="Toggle fullscreen"],
   a:has(> .lucide-heart)
@@ -506,7 +506,7 @@ select {
   border-color: #c2aafd;
 }
 
-#main-music-player .player-library-button {
+#main-music-player .player-library-button > span {
   background: linear-gradient(180deg, rgb(223 207 255 / 15%), rgb(27 18 61 / 25%));
 }
 
@@ -518,7 +518,8 @@ select {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  #main-music-player :is(.player-transport > button, .player-library-button,
+  #main-music-player .player-library-button:hover > span,
+  #main-music-player :is(.player-transport > button,
     button[aria-label="Share song"], button[aria-label="Toggle fullscreen"],
     a:has(> .lucide-heart)):hover:not(:disabled) {
     background-color: var(--player-button-hover);

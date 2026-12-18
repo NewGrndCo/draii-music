@@ -3,7 +3,6 @@ import { cn } from '@/lib/utils';
 import { Album, Disc2 } from 'lucide-react';
 import { Song } from '../../data/musicData';
 import { usePlayer } from '../../contexts/PlayerContext';
-import './album-cover-glow.css';
 
 interface AlbumCoverDisplayProps {
   currentSong: Song | null;
@@ -16,8 +15,7 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
   loading,
   horizontalMode = false,
 }) => {
-  const { playNextSong, playPreviousSong, openLibrary, albums, playerState } = usePlayer();
-  const showPlaybackTrace = !!currentSong && playerState.hasStartedPlayback && playerState.isReady && playerState.isPlaying && !playerState.playbackError;
+  const { playNextSong, playPreviousSong, openLibrary, albums } = usePlayer();
   const openCurrentRelease = useCallback(() => {
     if (!currentSong) return;
     const releases = albums.filter((album) => album.id !== 'singles-pool' && album.songs?.some((song: Song) => song.id === currentSong.id));
@@ -104,10 +102,6 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
           )}
         </div>
       )}
-      {showPlaybackTrace && <svg className="player-cover-trace" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <rect className="player-cover-trace-tail" x="1.4" y="1.4" width="97.2" height="97.2" rx="2.3" pathLength="100" vectorEffect="non-scaling-stroke" />
-        <rect className="player-cover-trace-tip" x="1.4" y="1.4" width="97.2" height="97.2" rx="2.3" pathLength="100" vectorEffect="non-scaling-stroke" />
-      </svg>}
     </div>
   );
 };

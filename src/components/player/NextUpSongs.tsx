@@ -1,7 +1,7 @@
 
 import React, { memo, useEffect, useState } from 'react';
 import { Song } from '../../data/musicData';
-import { Heart, AudioLines, Library } from 'lucide-react';
+import { Heart, AudioLines } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface NextUpSongsProps {
@@ -12,9 +12,8 @@ interface NextUpSongsProps {
 }
 
 export const MusicLibraryButton = ({ onOpen }: { onOpen: () => void }) => (
-  <button type="button" onClick={onOpen} className="player-library-button inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm">
-    <Library size={15} aria-hidden="true" />
-    Music Library
+  <button type="button" onClick={onOpen} className="player-library-button inline-flex min-h-11 shrink-0 items-center rounded-lg">
+    <span className="inline-flex h-8 items-center rounded-lg px-2.5 text-xs">Music Library</span>
   </button>
 );
 
