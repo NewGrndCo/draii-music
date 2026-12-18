@@ -456,3 +456,97 @@ select {
   max-width: 100% !important;
   width: 100% !important;
 }
+
+/* Home player controls: a pearl Play button, with quieter companion controls. */
+#main-music-player {
+  --player-button-surface: rgb(13 10 28 / 32%);
+  --player-button-hover: rgb(23 17 47 / 53%);
+  --player-button-rim: rgb(231 222 255 / 27%);
+  --player-button-focus: #e2d9ff;
+}
+
+#main-music-player :is(
+  .player-transport > button,
+  .phone-landscape-library,
+  button[aria-label="Share song"],
+  button[aria-label="Toggle fullscreen"],
+  a:has(> .lucide-heart)
+) {
+  background: var(--player-button-surface);
+  border: 1px solid var(--player-button-rim);
+  color: #faf8ff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%);
+  transition: background-color 150ms ease, border-color 150ms ease,
+    color 150ms ease, box-shadow 150ms ease, transform 120ms ease-out;
+}
+
+#main-music-player .player-transport > button {
+  border-radius: 50%;
+  inline-size: 44px;
+  block-size: 44px;
+  flex: 0 0 auto;
+}
+
+#main-music-player .player-transport > button:is([aria-label="Play"], [aria-label="Pause"]) {
+  inline-size: 48px;
+  block-size: 48px;
+  color: #211b32;
+  border-color: rgb(255 255 255 / 82%);
+  background: linear-gradient(180deg, #fff 8%, #f4f0fc 62%, #dfd7ef);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgb(13 8 25 / 30%);
+}
+
+#main-music-player .player-transport > button:is([aria-label="Play"], [aria-label="Pause"]) svg:not(.animate-spin) {
+  fill: currentColor;
+}
+
+#main-music-player .player-transport > button.text-purple-400 {
+  background: rgb(121 88 201 / 41%);
+  color: #f0e7ff;
+  border-color: #c2aafd;
+}
+
+#main-music-player .phone-landscape-library {
+  background: linear-gradient(180deg, rgb(223 207 255 / 15%), rgb(27 18 61 / 25%));
+}
+
+#main-music-player :is(.player-transport > button, .phone-landscape-library,
+  button[aria-label="Share song"], button[aria-label="Toggle fullscreen"],
+  a:has(> .lucide-heart)):focus-visible {
+  outline: 2px solid var(--player-button-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #main-music-player :is(.player-transport > button, .phone-landscape-library,
+    button[aria-label="Share song"], button[aria-label="Toggle fullscreen"],
+    a:has(> .lucide-heart)):hover:not(:disabled) {
+    background-color: var(--player-button-hover);
+    border-color: rgb(231 222 255 / 55%);
+  }
+
+  #main-music-player .player-transport > button:is([aria-label="Play"], [aria-label="Pause"]):hover:not(:disabled) {
+    background: #fff;
+    box-shadow: inset 0 1px 0 #fff, 0 3px 10px rgb(13 8 25 / 40%);
+  }
+}
+
+#main-music-player :is(.player-transport > button, .phone-landscape-library,
+  button[aria-label="Share song"], button[aria-label="Toggle fullscreen"],
+  a:has(> .lucide-heart)):active:not(:disabled) {
+  transform: scale(.96);
+}
+
+@media (max-width: 390px) {
+  #main-music-player .player-transport { gap: clamp(2px, 1.15vw, 5px); }
+  #main-music-player .player-transport > button { margin-inline: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #main-music-player :is(.player-transport > button, .phone-landscape-library,
+    button[aria-label="Share song"], button[aria-label="Toggle fullscreen"],
+    a:has(> .lucide-heart)):is(:active, :not(:active)) {
+    transition: none;
+    transform: none;
+  }
+}
