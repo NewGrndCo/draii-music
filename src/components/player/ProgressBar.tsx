@@ -6,13 +6,15 @@ interface ProgressBarProps {
   duration: number;
   formatTime: (time: number) => string;
   onChange: (time: number) => void;
+  animate?: boolean;
 }
 
 const ProgressBar: React.FC<ProgressBarProps> = ({
   currentTime,
   duration,
   formatTime,
-  onChange
+  onChange,
+  animate = false
 }) => {
   // Calculate progress percentage
   const progress = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
@@ -23,16 +25,17 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   
   return (
     <div className="relative pt-2 pb-5 player-progress">
-      <div className="relative h-8 flex items-center">
+      <div className="player-seek-hitbox relative h-8 flex items-center rounded">
       <div className="relative w-full h-1 bg-white/25 rounded-full">
         <div 
-          className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-purple-500 to-blue-500"
+          className="player-progress-fill absolute inset-y-0 left-0 overflow-hidden rounded-full"
+          data-flowing={animate}
           style={{ 
             width: `${progress}%`,
           }}
         />
         <div 
-          className="absolute h-4 w-4 bg-white rounded-full shadow-sm pointer-events-none"
+          className="player-progress-thumb absolute h-4 w-4 bg-white rounded-full shadow-sm pointer-events-none"
           style={{
             left: `clamp(8px, ${progress}%, calc(100% - 8px))`,
             top: '50%',

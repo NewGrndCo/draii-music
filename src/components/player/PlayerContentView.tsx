@@ -5,7 +5,7 @@ import ProgressBar from './ProgressBar';
 import PlayerControls from './PlayerControls';
 import ActionButtons from './ActionButtons';
 import VolumeControl from './VolumeControl';
-import NextUpSongs from './NextUpSongs';
+import NextUpSongs, { MusicLibraryButton } from './NextUpSongs';
 import UpcomingEvents from './UpcomingEvents';
 import UpcomingMerch from './UpcomingMerch';
 import RecentlyPlayed from './RecentlyPlayed';
@@ -48,7 +48,8 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
     ? profile.frontend_sections
     : ['trending', 'next_up', 'events', 'merch', 'about'];
   // Filter out sections explicitly hidden via "!" prefix in settings.
-  const order = rawOrder.filter((k) => !k.startsWith('!'));
+  const order = [...new Set(rawOrder.filter((k) => !k.startsWith('!')))];
+  const showMusicLibrary = () => openLibrary(true);
 
   const renderSection = (key: string) => {
     switch (key) {
@@ -57,14 +58,12 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
       case 'next_up':
         return (
           <React.Fragment key="next_up">
-            {nextSongs.length > 0 && (
-              <NextUpSongs
-                nextSongs={nextSongs}
-                onSelectSong={handleSelectSong}
-                horizontalMode={horizontalMode}
-                openLibrary={() => openLibrary(true)}
-              />
-            )}
+            <NextUpSongs
+              nextSongs={nextSongs}
+              onSelectSong={handleSelectSong}
+              horizontalMode={horizontalMode}
+              openLibrary={showMusicLibrary}
+            />
             <RecentlyPlayed songs={recentSongs} onSelectSong={handleSelectSong} />
           </React.Fragment>
         );
@@ -112,6 +111,7 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
         duration={playerState.duration}
         formatTime={formatTime}
         onChange={seekTo}
+        animate={playerState.hasStartedPlayback && playerState.isPlaying && playerState.isReady && !playerState.playbackError}
       />
 
       <PlayerControls
@@ -127,6 +127,7 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
 
       <VolumeControl toggleLayout={toggleLayout} />
 
+      {!order.includes('next_up') && <div className="flex justify-end"><MusicLibraryButton onOpen={showMusicLibrary} /></div>}
       {order.map(renderSection)}
     </div>
   );

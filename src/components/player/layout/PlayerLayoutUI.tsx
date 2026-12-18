@@ -18,7 +18,6 @@ interface PlayerLayoutUIProps {
   horizontalMode: boolean;
   isFullscreen: boolean;
   simpleTheme: boolean;
-  onShowLibrary: () => void;
   onToggleFullscreen: () => void;
   playerContainerRef: React.RefObject<HTMLDivElement>;
   children: React.ReactNode;
@@ -31,7 +30,6 @@ const PlayerLayoutUI: React.FC<PlayerLayoutUIProps> = ({
   horizontalMode,
   isFullscreen,
   simpleTheme,
-  onShowLibrary,
   onToggleFullscreen,
   playerContainerRef,
   children
@@ -51,12 +49,9 @@ const PlayerLayoutUI: React.FC<PlayerLayoutUIProps> = ({
         {/* Glow Effects */}
         <PlayerGlowEffects gradientColor={gradientColor} lightPosition={lightPosition} />
         
-        {/* Album Art - NO click/hover features */}
+        {/* Album art retains its existing touch and double-click gestures. */}
         <div className="contents phone-landscape-art">
           <AlbumCoverDisplay currentSong={currentSong} loading={loading} horizontalMode={horizontalMode} />
-          {currentSong && <button type="button" onClick={onShowLibrary} className="phone-landscape-library mx-auto mt-2 block min-h-11 w-fit rounded-xl border border-white/20 px-4 text-sm text-white/90 hover:bg-white/10">
-            Music Library
-          </button>}
         </div>
         
         {/* Player Controls and Content */}

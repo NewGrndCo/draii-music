@@ -11,7 +11,6 @@ interface PlayerLayoutProps {
   lightPosition: { x: number; y: number };
   currentSong: Song | null;
   loading: boolean;
-  showLibrary: () => void;
 }
 
 const PlayerLayout: React.FC<PlayerLayoutProps> = ({
@@ -20,8 +19,7 @@ const PlayerLayout: React.FC<PlayerLayoutProps> = ({
   gradientColor,
   lightPosition,
   currentSong,
-  loading,
-  showLibrary
+  loading
 }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [simpleTheme, setSimpleTheme] = useState(false);
@@ -74,7 +72,6 @@ const PlayerLayout: React.FC<PlayerLayoutProps> = ({
       horizontalMode={horizontalMode}
       isFullscreen={isFullscreen}
       simpleTheme={simpleTheme}
-      onShowLibrary={showLibrary}
       onToggleFullscreen={toggleFullscreen}
       playerContainerRef={playerContainerRef}
     >

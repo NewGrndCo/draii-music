@@ -1,11 +1,8 @@
 
 import React, { memo, useEffect, useState } from 'react';
 import { Song } from '../../data/musicData';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { Heart, AudioLines, Search, X, Music } from 'lucide-react';
+import { Heart, AudioLines, Library } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ScrollArea } from '../ui/scroll-area';
-import { Button } from '../ui/button';
 
 interface NextUpSongsProps {
   nextSongs: Song[];
@@ -14,6 +11,13 @@ interface NextUpSongsProps {
   openLibrary?: () => void;  // Prop to open library
 }
 
+export const MusicLibraryButton = ({ onOpen }: { onOpen: () => void }) => (
+  <button type="button" onClick={onOpen} className="player-library-button inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm">
+    <Library size={15} aria-hidden="true" />
+    Music Library
+  </button>
+);
+
 const NextUpSongs: React.FC<NextUpSongsProps> = ({ 
   nextSongs, 
   onSelectSong, 
@@ -21,20 +25,9 @@ const NextUpSongs: React.FC<NextUpSongsProps> = ({
   openLibrary
 }) => {
   const [displaySongs, setDisplaySongs] = useState<Song[]>([]);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const isMobile = useIsMobile();
 
-  // Track fullscreen state
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-    };
-  }, []);
-  
+
+
   // Update songs to display based on fullscreen mode and nextSongs
   useEffect(() => {
     if (openLibrary) {
@@ -62,7 +55,7 @@ const NextUpSongs: React.FC<NextUpSongsProps> = ({
     }
   };
 
-  if (displaySongs.length === 0) return null;
+  if (displaySongs.length === 0 && !openLibrary) return null;
 
   return (
     <div className={cn("mt-2 mb-4")}>
@@ -70,19 +63,7 @@ const NextUpSongs: React.FC<NextUpSongsProps> = ({
         <h3 className="text-xs uppercase text-white font-medium">
           Next Up
         </h3>
-        <div className="flex items-center space-x-1">
-          {openLibrary && (
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="h-6 px-2 py-1 text-white/70 hover:text-white hover:bg-white/10"
-              onClick={() => openLibrary()}
-              aria-label="Open library"
-            >
-              See All
-            </Button>
-          )}
-        </div>
+        {openLibrary && <MusicLibraryButton onOpen={openLibrary} />}
       </div>
       {/* List layout for normal mode with glass effect */}
       <div className="space-y-1">

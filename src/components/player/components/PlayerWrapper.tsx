@@ -51,7 +51,6 @@ const PlayerWrapper: React.FC<PlayerWrapperProps> = ({
             lightPosition={lightPosition}
             currentSong={currentSong}
             loading={loading}
-            showLibrary={openLibraryWithCovers}
           >
             {children}
           </PlayerLayout>

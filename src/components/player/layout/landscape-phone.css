@@ -39,17 +39,6 @@
     aspect-ratio: 1;
     border-radius: 12px;
   }
-  .phone-landscape-grid:not(:fullscreen) .phone-landscape-library {
-    display: block;
-    width: 100%;
-    min-height: 44px;
-    margin-top: 4px;
-    border: 1px solid rgb(255 255 255 / 20%);
-    border-radius: 12px;
-    color: rgb(255 255 255 / 92%);
-    font-size: 0.8125rem;
-  }
-  .phone-landscape-library:focus-visible { outline: 2px solid white; outline-offset: -3px; }
   .phone-landscape-grid:not(:fullscreen) .phone-landscape-panel { grid-column: 2; min-width: 0; }
   .phone-landscape-grid:not(:fullscreen) .phone-landscape-content { padding: 2px 0 10px; }
   .phone-landscape-grid:not(:fullscreen) .player-content-stack > :not([hidden]) ~ :not([hidden]) { margin-top: 4px; }

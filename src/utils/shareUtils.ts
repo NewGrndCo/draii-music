@@ -26,7 +26,10 @@ export const copyToClipboard = async (text: string): Promise<void> => {
     document.body.appendChild(textArea);
     textArea.focus();
     textArea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textArea);
+    try {
+      if (!document.execCommand('copy')) throw new Error('Clipboard is unavailable');
+    } finally {
+      textArea.remove();
+    }
   }
 };
