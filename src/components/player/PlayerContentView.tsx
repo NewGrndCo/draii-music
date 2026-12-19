@@ -13,6 +13,7 @@ import ArtistAbout from './ArtistAbout';
 import TrendingSongs from './TrendingSongs';
 import { useArtistProfile } from '@/hooks/useArtistProfile';
 import { useLivePresence } from '@/hooks/useLivePresence';
+import { playbackStatus } from '@/lib/livePlayback';
 
 const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) => {
   const {
@@ -32,7 +33,10 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
     songTitle: currentSong.title,
     songArtist: currentSong.artist,
     coverArt: currentSong.coverArt,
-    isPlaying: playerState.hasStartedPlayback && playerState.isPlaying,
+    isPlaying: playbackStatus(playerState) === 'playing',
+    playbackState: playbackStatus(playerState),
+    position: playerState.currentTime,
+    duration: playerState.duration,
   } : undefined);
 
   if (!currentSong) {

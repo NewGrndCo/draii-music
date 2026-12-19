@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { getListenerGeo } from '@/lib/listenerGeo';
+import { captureDashboardQrSource, claimDashboardQrVisit, DASHBOARD_QR_CODE, isDashboardQr } from '@/lib/dashboardQr';
+import { SITE_URL } from '@/lib/siteUrl';
 import { useAudio } from '../hooks/useAudio';
 import { useMusicLibrary } from '../hooks/useMusicLibrary';
 import { usePlaybackHandlers } from '../components/player/hooks/usePlaybackHandlers';
@@ -89,6 +91,18 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (value.length > 0) setVolume(value[0]);
   }, [setVolume]);
 
+  // The QR uses the public homepage directly; record its dedicated campaign
+  // asynchronously without redirecting or delaying the player.
+  useEffect(() => {
+    captureDashboardQrSource(window.location.search);
+    if (window.location.origin !== SITE_URL || !isDashboardQr(window.location.search)) return;
+    const sessionId = claimDashboardQrVisit();
+    if (!sessionId) return;
+    void supabase.functions.invoke('campaign-track', {
+      body: { code: DASHBOARD_QR_CODE, session_id: sessionId, referrer: document.referrer, site_origin: SITE_URL },
+    }).catch(() => {});
+  }, []);
+
   // Only report an actual playback start, not a track merely loaded into the player.
   const lastTrackedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -96,6 +110,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     lastTrackedRef.current = currentSong.id;
     let source = 'direct';
     try { if (document.referrer) source = new URL(document.referrer).hostname || source; } catch { /* no usable referrer */ }
+    source = captureDashboardQrSource(window.location.search) ?? source;
     const trackedSongId = currentSong.id;
     (async () => {
       const geo = await getListenerGeo();

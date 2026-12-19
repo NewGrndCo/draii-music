@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BarChart3, LockKeyhole, MapPin, Music2, Plus, ShieldCheck } from 'lucide-react';
 import AdminLayout from '../AdminLayout';
+import PresentationQr from '../components/PresentationQr';
 import { Button } from '@/components/ui/button';
 
 const areas: Record<string, { name: string; help: string; sections: string[]; action?: string }> = {
@@ -40,6 +41,7 @@ export default function AdminDemo() {
     {totals && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{totals.map((label) =>
       <div key={label} className={hiddenTile + ' p-4'}><p className="text-sm text-white/65">{label}</p><p aria-label="Private" className="mt-2 text-xl tracking-widest">•••</p></div>
     )}</div>}
+    {active === 'dashboard' && <PresentationQr demo />}
     {area.sections.map((section) => <section key={section} className="admin-glass space-y-3 rounded-2xl p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-semibold">{section.includes('Geographic') ? <MapPin size={16} /> : active === 'music' ? <Music2 size={16} /> : <BarChart3 size={16} />}{section}</h3>

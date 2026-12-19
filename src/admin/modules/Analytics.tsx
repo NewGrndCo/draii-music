@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { useLiveListeners } from '@/hooks/useLivePresence';
 import { countryName, flagEmoji, toCountryCode } from '../lib/countries';
 import { countryPoint, regionPoint } from '../lib/geography';
+import { playbackProgress, playbackTime } from '@/lib/livePlayback';
 
 type Stats = Awaited<ReturnType<typeof adminStats>>;
 
@@ -100,8 +101,9 @@ const Analytics: React.FC = () => {
             Live listeners
             <span className="ml-1 inline-flex h-2 w-2 rounded-full bg-pink-400 animate-pulse" />
           </h3>
-          <span className="text-xs text-white/45">{liveCount} connected · select to view area</span>
+          <span className="text-xs text-white/45">{liveCount} connected · updates every 5s</span>
         </div>
+        <p className="mb-3 text-xs text-white/45">Network-estimated city/region, not GPS. Select a listener to show their approximate area.</p>
         {liveCount === 0 ? (
           <div className="text-sm text-white/45 py-6 text-center">No active listeners right now.</div>
         ) : (
@@ -111,12 +113,15 @@ const Analytics: React.FC = () => {
               const loc = [l.city, l.region, l.country].filter(Boolean).join(', ');
               const since = Math.max(0, Math.floor((Date.now() - (l.joined_at || Date.now())) / 1000));
               const sinceLabel = since < 60 ? `${since}s` : since < 3600 ? `${Math.floor(since / 60)}m` : `${Math.floor(since / 3600)}h`;
-              const playing = l.is_playing;
+              const playing = l.playback_state === 'playing' || (!l.playback_state && l.is_playing);
+              const state = l.playback_state ?? (l.is_playing ? 'playing' : l.song_title ? 'paused' : 'idle');
+              const { elapsed, total, percent } = playbackProgress(l.position, l.duration);
+              const knownDuration = total !== undefined && total > 0;
               return (
                 <button
                   key={l.id}
                   onClick={() => focusOnListener(l)}
-                  className="flex items-center gap-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/15 px-3 py-2 text-left transition cursor-pointer"
+                  className="flex items-start gap-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/15 px-3 py-2 text-left transition cursor-pointer"
                 >
                   {l.cover_art ? (
                     <img src={l.cover_art} alt="" loading="lazy" className="h-10 w-10 rounded-md object-cover flex-shrink-0" />
@@ -131,9 +136,16 @@ const Analytics: React.FC = () => {
                       <div className="text-sm text-white truncate">{l.song_title || 'Idle'}</div>
                     </div>
                     <div className="text-xs text-white/55 truncate">{l.song_artist || '—'}</div>
-                    {loc && (
-                      <div className="text-[10px] text-white/45 truncate flex items-center gap-1 mt-0.5">
-                        <span className="text-sm leading-none">{flagEmoji(code)}</span> {loc}
+                    <div className="text-[10px] text-white/55 truncate flex items-center gap-1 mt-0.5">
+                      {loc ? <><span className="text-sm leading-none">{flagEmoji(code)}</span> {loc} · approximate</> : 'Location unavailable'}
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+                      <span className={playing ? 'text-green-300 capitalize' : 'text-white/60 capitalize'}>{state}</span>
+                      <span className="tabular-nums text-white/70">{playbackTime(elapsed)} / {knownDuration ? playbackTime(total) : '—'}</span>
+                    </div>
+                    {knownDuration && elapsed !== undefined && (
+                      <div className="mt-1 h-1.5 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-label="Playback position" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
+                        <div className="h-full rounded-full admin-gradient-bg transition-[width]" style={{ width: `${percent}%` }} />
                       </div>
                     )}
                   </div>
@@ -197,9 +209,9 @@ const Analytics: React.FC = () => {
           <div>
             <h3 className="font-display text-base font-semibold mb-3">Traffic sources</h3>
             <div className="space-y-2">
-              {Object.entries(sources).slice(0, 6).map(([s, n]) => (
+              {Object.entries(sources).sort(([a, n], [b, m]) => a === 'dashboard_qr' ? -1 : b === 'dashboard_qr' ? 1 : Number(m) - Number(n)).slice(0, 6).map(([s, n]) => (
                 <div key={s} className="flex items-center gap-3">
-                  <div className="w-20 text-xs text-white/55 truncate">{s}</div>
+                  <div className="w-24 text-xs text-white/55 truncate">{s === 'dashboard_qr' ? 'Dashboard QR' : s}</div>
                   <div className="flex-1 h-2 rounded-full bg-white/5 overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${((n as number) / totalSrc) * 100}%`, background: 'var(--admin-gradient)' }} />
                   </div>

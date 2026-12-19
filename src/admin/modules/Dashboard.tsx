@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { adminStats, adminList } from '../lib/api';
 import GeographicMap from '../components/GeographicMap';
 import StatCard from '../components/StatCard';
+import PresentationQr from '../components/PresentationQr';
+import { DASHBOARD_QR_SOURCE } from '@/lib/dashboardQr';
 import {
   Music2, Heart, PlayCircle, DollarSign, CalendarDays, ShoppingBag,
   Loader2, Users, Radio, MapPin, Trophy, Megaphone, GripVertical, RotateCcw,
@@ -120,6 +122,8 @@ const Dashboard: React.FC = () => {
         <StatCard label="Live now" value={liveListeners} icon={Radio} accent="purple" />
         <StatCard label="Songs" value={data.songs.length} icon={Music2} />
       </div>
+
+      <PresentationQr attributedPlays={data.listens.filter(l => l.source === DASHBOARD_QR_SOURCE).length} />
 
       <dl className="admin-glass rounded-2xl grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10 px-3 py-2">
         {[
