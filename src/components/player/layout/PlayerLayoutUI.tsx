@@ -6,6 +6,7 @@ import PlayerGlowEffects from '../PlayerGlowEffects';
 import AlbumCoverDisplay from '../AlbumCoverDisplay';
 import { useIsMobile } from '@/hooks/use-mobile';
 import './landscape-phone.css';
+import './glass-player.css';
 import { Song } from '../../../data/musicData';
 interface PlayerLayoutUIProps {
   gradientColor: string;
@@ -39,7 +40,7 @@ const PlayerLayoutUI: React.FC<PlayerLayoutUIProps> = ({
       {/* Only render SocialLinks outside player in non-fullscreen mode */}
       {!isFullscreen && <SocialLinks />}
       
-      <div id="main-music-player" ref={playerContainerRef} tabIndex={-1} role="region" aria-label="Main music player" className={cn("player-container phone-landscape-grid static-scale relative overflow-hidden bg-transparent", horizontalMode ? "max-w-3xl w-full mx-auto rounded-lg overflow-hidden flex music-library-fullscreen" : isMobile ? "max-w-[95vw] w-full mx-auto rounded-lg overflow-hidden" : "max-w-sm w-full mx-auto rounded-lg overflow-hidden")}>
+      <div id="main-music-player" ref={playerContainerRef} tabIndex={-1} role="region" aria-label="Main music player" className={cn("player-container player-glass-panel phone-landscape-grid static-scale relative overflow-hidden bg-transparent", horizontalMode ? "max-w-3xl w-full mx-auto rounded-lg overflow-hidden flex music-library-fullscreen" : isMobile ? "max-w-[95vw] w-full mx-auto rounded-lg overflow-hidden" : "max-w-sm w-full mx-auto rounded-lg overflow-hidden")}>
         
         {/* Fullscreen button for horizontal mode */}
         {horizontalMode && <button onClick={onToggleFullscreen} className="absolute top-2 right-2 z-10 rounded-full p-1.5 transition-colors bg-black/40 hover:bg-black/60 text-white/70 hover:text-white" title="Toggle fullscreen">
@@ -50,7 +51,7 @@ const PlayerLayoutUI: React.FC<PlayerLayoutUIProps> = ({
         <PlayerGlowEffects gradientColor={gradientColor} lightPosition={lightPosition} />
         
         {/* Album art retains its existing touch and double-click gestures. */}
-        <div className="contents phone-landscape-art">
+        <div className="phone-landscape-art player-glass-art-slot">
           <AlbumCoverDisplay currentSong={currentSong} loading={loading} horizontalMode={horizontalMode} />
         </div>
         
