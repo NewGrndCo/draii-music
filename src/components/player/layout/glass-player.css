@@ -57,36 +57,39 @@
 }
 
 #main-music-player .player-art-orbit[data-active="true"] rect {
-  animation: artist-node-cover-orbit 6.5s linear infinite;
+  animation: artist-node-cover-orbit 8s linear infinite;
 }
 
 .player-art-orbit-tail {
-  --orbit-start: -19;
-  stroke: rgb(114 66 255 / 63%);
-  stroke-width: 1.4;
+  --orbit-start: -19px;
+  --orbit-end: -119px;
+  stroke: rgb(148 109 237 / 34%);
+  stroke-width: 1.1;
   stroke-dasharray: 23 77;
-  filter: drop-shadow(0 0 5px #8a4cff);
+  filter: blur(0.65px) drop-shadow(0 0 4px rgb(154 111 247 / 45%));
 }
 
 .player-art-orbit-middle {
-  --orbit-start: -29;
-  stroke: rgb(135 157 255 / 90%);
-  stroke-width: 1.8;
+  --orbit-start: -29px;
+  --orbit-end: -129px;
+  stroke: rgb(157 166 239 / 53%);
+  stroke-width: 1.25;
   stroke-dasharray: 13 87;
-  filter: drop-shadow(0 0 3px #627bff);
+  filter: blur(0.45px) drop-shadow(0 0 4px rgb(132 151 249 / 46%));
 }
 
 .player-art-orbit-head {
-  --orbit-start: -39;
-  stroke: #d9f1ff;
-  stroke-width: 2.1;
+  --orbit-start: -39px;
+  --orbit-end: -139px;
+  stroke: rgb(185 201 255 / 73%);
+  stroke-width: 1.35;
   stroke-dasharray: 3 97;
-  filter: drop-shadow(0 0 3px #b2caff);
+  filter: blur(0.4px) drop-shadow(0 0 3px rgb(151 175 251 / 54%));
 }
 
 @keyframes artist-node-cover-orbit {
   from { stroke-dashoffset: var(--orbit-start); }
-  to { stroke-dashoffset: calc(var(--orbit-start) - 100); }
+  to { stroke-dashoffset: var(--orbit-end); }
 }
 
 @media (prefers-reduced-motion: reduce) {
