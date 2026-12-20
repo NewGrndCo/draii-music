@@ -1,12 +1,12 @@
 import type { Config, Context } from '@netlify/edge-functions';
 import { supabaseUrl, supabaseKey } from '../song-preview-config.ts';
-import { sharedTarget } from '../../src/lib/musicShareTarget.ts';
+import { musicShareKey, sharedTarget } from '../../src/lib/musicShareTarget.ts';
 
-type Song = { id: string; title: string; artist: string; thumbnail_path: string | null; hidden: boolean; file_path: string | null };
+type Song = { id: string; slug?: string | null; title: string; artist: string; thumbnail_path: string | null; hidden: boolean; file_path: string | null };
 type ReleaseCover = { cover_path: string | null; visibility: string; status: string; sort_order: number };
 type ReleaseTrack = { track_number: number; disc_number: number; hidden: boolean; song: Song | null };
-type Release = ReleaseCover & { title: string; primary_artist: string; release_tracks: ReleaseTrack[] };
-type Preview = { title: string; description: string; image: string | null; type: 'music.song' | 'music.album' };
+type Release = ReleaseCover & { id?: string; slug?: string | null; title: string; primary_artist: string; release_tracks: ReleaseTrack[] };
+type Preview = { key: string; title: string; description: string; image: string | null; type: 'music.song' | 'music.album' };
 
 const SITE = 'https://draiirynell.com';
 const DEFAULT_SITE_IMAGE = `${SITE}/lovable-uploads/5ae7ab3a-8c2b-4cbe-9d1d-322b4912ca63.png`;
@@ -56,7 +56,7 @@ export default async (request: Request, context: Context) => {
 
   const lookupSong = async (): Promise<Preview | null> => {
     const [song] = await fetchRows<Song>('songs', {
-      ...keyFilter(target.key), select: 'id,title,artist,thumbnail_path,hidden,file_path', hidden: 'eq.false', limit: '1',
+      ...keyFilter(target.key), select: 'id,slug,title,artist,thumbnail_path,hidden,file_path', hidden: 'eq.false', limit: '1',
     });
     if (!isPlayable(song ?? null)) return null;
 
@@ -70,13 +70,13 @@ export default async (request: Request, context: Context) => {
         .sort((a, b) => a.sort_order - b.sort_order)
         .map((release) => coverUrl(release.cover_path, base)).find(Boolean) ?? null;
     }
-    return { title: `${song.title} — ${song.artist}`, description: `Listen to ${song.title} by ${song.artist} on Draii Rynell.`, image, type: 'music.song' };
+    return { key: musicShareKey(song.slug, song.id || target.key), title: `${song.title} — ${song.artist}`, description: `Listen to ${song.title} by ${song.artist} on Draii Rynell.`, image, type: 'music.song' };
   };
 
   const lookupRelease = async (): Promise<Preview | null> => {
     const [release] = await fetchRows<Release>('releases', {
       ...keyFilter(target.key),
-      select: 'title,primary_artist,cover_path,visibility,status,sort_order,release_tracks(track_number,disc_number,hidden,song:songs(id,title,artist,thumbnail_path,hidden,file_path))',
+      select: 'id,slug,title,primary_artist,cover_path,visibility,status,sort_order,release_tracks(track_number,disc_number,hidden,song:songs(id,title,artist,thumbnail_path,hidden,file_path))',
       visibility: 'eq.public', status: 'eq.published', limit: '1',
     });
     if (!release || release.visibility !== 'public' || release.status !== 'published') return null;
@@ -86,6 +86,7 @@ export default async (request: Request, context: Context) => {
 
     const artist = release.primary_artist || playable[0].song?.artist || 'Draii Rynell';
     return {
+      key: musicShareKey(release.slug, release.id || target.key),
       title: `${release.title} — ${artist}`,
       description: `Listen to ${release.title} by ${artist} on Draii Rynell.`,
       image: coverUrl(release.cover_path, base) ?? playable.map((track) => coverUrl(track.song?.thumbnail_path, base)).find(Boolean) ?? null,
@@ -112,11 +113,16 @@ export default async (request: Request, context: Context) => {
   const title = escapeAttribute(`${preview.title} | Draii Rynell`);
   const description = escapeAttribute(preview.description);
   const image = escapeAttribute(imageUrl);
-  const canonicalPath = `/${preview.type === 'music.song' ? 'track' : 'release'}/${encodeURIComponent(target.key)}`;
+  const canonicalPath = `/${preview.type === 'music.song' ? 'track' : 'release'}/${encodeURIComponent(preview.key)}`;
   const canonicalUrl = escapeAttribute(SITE + canonicalPath);
   html = html.replace(/<meta\s+(?:property="og:(?:image(?::[\w]+)?|title|description|url|type)"|name="twitter:(?:image(?::[\w]+)?|title|description|card)|name="description")[^>]*>\s*/gi, '');
+  html = html.replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '');
+  html = html.replace(/<script\s+type="application\/ld\+json" id="website-structured-data">[\s\S]*?<\/script>/i, '');
+  html = html.replace(/<main id="initial-artist-content"([^>]*)>[\s\S]*?<\/main>/i,
+    (_match, attributes) => `<main id="initial-artist-content"${attributes}><h1>${escapeAttribute(preview.title)}</h1><p>${description}</p><noscript><p>Enable JavaScript to use the music player.</p></noscript></main>`);
   html = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${title}</title>`);
-  html = html.replace(/<\/head>/i, () => `<meta name="description" content="${description}" />
+  html = html.replace(/<\/head>/i, () => `<link rel="canonical" href="${canonicalUrl}" />
+<meta name="description" content="${description}" />
 <meta property="og:type" content="${preview.type}" />
 <meta property="og:url" content="${canonicalUrl}" />
 <meta property="og:title" content="${title}" />
