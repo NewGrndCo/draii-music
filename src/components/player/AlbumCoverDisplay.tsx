@@ -1,8 +1,9 @@
 import React, { useRef, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { Album, Disc2 } from 'lucide-react';
+import { playbackStatus } from '@/lib/livePlayback';
 import { Song } from '../../data/musicData';
-import { usePlayer } from '../../contexts/PlayerContext';
+import { PlayerAdActiveContext, usePlayer } from '../../contexts/PlayerContext';
 
 interface AlbumCoverDisplayProps {
   currentSong: Song | null;
@@ -15,7 +16,9 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
   loading,
   horizontalMode = false,
 }) => {
-  const { playNextSong, playPreviousSong, openLibrary, albums } = usePlayer();
+  const { playNextSong, playPreviousSong, openLibrary, albums, playerState } = usePlayer();
+  const adActive = React.useContext(PlayerAdActiveContext);
+  const orbiting = !!currentSong && !adActive && playbackStatus(playerState) === 'playing';
   const openCurrentRelease = useCallback(() => {
     if (!currentSong) return;
     const releases = albums.filter((album) => album.id !== 'singles-pool' && album.songs?.some((song: Song) => song.id === currentSong.id));
@@ -71,7 +74,7 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden select-none cursor-pointer touch-pan-y player-album-art',
+        'relative select-none cursor-pointer touch-pan-y player-album-art',
         horizontalMode ? 'min-w-[240px] w-[240px] h-[240px]' : 'w-full aspect-square'
       )}
       onTouchStart={onTouchStart}
@@ -79,6 +82,7 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
       onDoubleClick={onDoubleClick}
       style={{ WebkitTapHighlightColor: 'transparent' }}
     >
+      <div className="player-art-image-frame">
       {currentSong ? (
         <img
           src={currentSong.coverArt}
@@ -102,6 +106,12 @@ const AlbumCoverDisplay: React.FC<AlbumCoverDisplayProps> = ({
           )}
         </div>
       )}
+      </div>
+      <svg aria-hidden="true" focusable="false" className="player-art-orbit" data-active={orbiting}>
+        <rect className="player-art-orbit-tail" width="100%" height="100%" rx="13" pathLength="100" />
+        <rect className="player-art-orbit-middle" width="100%" height="100%" rx="13" pathLength="100" />
+        <rect className="player-art-orbit-head" width="100%" height="100%" rx="13" pathLength="100" />
+      </svg>
     </div>
   );
 };

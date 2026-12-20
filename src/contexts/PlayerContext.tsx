@@ -52,6 +52,8 @@ interface PlayerContextValue {
   lightPosition: { x: number; y: number };
 }
 
+export const PlayerAdActiveContext = createContext(false);
+
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export const usePlayer = (): PlayerContextValue => {
@@ -140,7 +142,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   return (
     <PlayerContext.Provider value={value}>
-      {children}
+      <PlayerAdActiveContext.Provider value={!!ad}>{children}</PlayerAdActiveContext.Provider>
       {ad && listener && <AdOverlay key={ad.id} ad={ad} session={listener} volume={playerState.volume} onFinish={finish} />}
     </PlayerContext.Provider>
   );
