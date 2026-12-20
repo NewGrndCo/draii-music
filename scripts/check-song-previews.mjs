@@ -9,6 +9,7 @@ const base = 'https://metadata.test';
 const releaseId = 'bd91ec64-ab2d-4f35-a481-d942e488e76a';
 const song = {
   id: 'be91ec64-ab2d-4f35-a481-d942e488e76a',
+  slug: 'overlap',
   title: 'Song & Co. "$&"',
   artist: 'Draii Rynell',
   thumbnail_path: 'covers/song art.webp',
@@ -16,6 +17,8 @@ const song = {
   hidden: false,
 };
 const release = {
+  id: releaseId,
+  slug: 'overlap',
   title: 'The Project',
   primary_artist: 'Draii Rynell',
   cover_path: 'release-covers/project.jpg',
@@ -47,6 +50,10 @@ test('typed song share ships recording art with safe HTML and no duplicate OG im
   assert.equal(getMeta(body, 'og:image'), `${base}/storage/v1/object/public/song-art/covers/song%20art.webp`);
   assert.equal(getMeta(body, 'og:type'), 'music.song');
   assert.equal(getMeta(body, 'og:url'), site + '/track/overlap');
+  assert.equal((body.match(/rel="canonical"/g) ?? []).length, 1);
+  assert(body.includes(`rel="canonical" href="${site}/track/overlap"`));
+  assert(!body.includes('website-structured-data'));
+  assert(body.includes('<h1>Song &amp; Co.'));
   assert.equal(getMeta(body, 'twitter:image'), getMeta(body, 'og:image'));
   assert(body.includes('Song &amp; Co. &quot;$&amp;&quot;'));
   assert.equal((body.match(/property="og:image"/g) ?? []).length, 1);
@@ -69,7 +76,7 @@ test('legacy short and query links still produce metadata in priority order', as
   setup(t, { songs: (query) => query.get('slug') === 'eq.overlap' ? [song] : [], releases: [release] });
   assert.equal(getMeta(await (await preview('/overlap')).text(), 'og:type'), 'music.song');
   assert.equal(getMeta(await (await preview('/legacy-project')).text(), 'og:type'), 'music.album');
-  assert.equal(getMeta(await (await preview('/?a=' + releaseId)).text(), 'og:url'), site + '/release/' + releaseId);
+  assert.equal(getMeta(await (await preview('/?a=' + releaseId)).text(), 'og:url'), site + '/release/overlap');
   assert.equal(getMeta(await (await preview('/?s=overlap')).text(), 'og:url'), site + '/track/overlap');
 });
 
