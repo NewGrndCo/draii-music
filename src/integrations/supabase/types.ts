@@ -549,6 +549,64 @@ export type Database = {
         }
         Relationships: []
       }
+      homepage_analytics_events: {
+        Row: {
+          created_at: string
+          event_key: string
+          kind: string
+          mode: string | null
+          seconds: number
+          session_id: string
+          song_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_key: string
+          kind: string
+          mode?: string | null
+          seconds?: number
+          session_id: string
+          song_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_key?: string
+          kind?: string
+          mode?: string | null
+          seconds?: number
+          session_id?: string
+          song_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homepage_analytics_events_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "homepage_analytics_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      homepage_analytics_sessions: {
+        Row: {
+          first_seen_at: string
+          id: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          first_seen_at?: string
+          id: string
+          source: string
+        }
+        Update: {
+          first_seen_at?: string
+          id?: string
+          source?: string
+        }
+        Relationships: []
+      }
       listens: {
         Row: {
           city: string | null
@@ -1078,6 +1136,19 @@ export type Database = {
       admin_access_take_attempt: {
         Args: { p_key: string; p_limit: number }
         Returns: boolean
+      }
+      homepage_analytics_report: { Args: { p_from: string }; Returns: Json }
+      record_homepage_analytics: {
+        Args: {
+          p_event_key: string
+          p_kind: string
+          p_mode: string
+          p_seconds: number
+          p_session: string
+          p_song: string
+          p_source: string
+        }
+        Returns: undefined
       }
       slugify: { Args: { input: string }; Returns: string }
     }
