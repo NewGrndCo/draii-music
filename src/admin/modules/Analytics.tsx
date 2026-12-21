@@ -4,6 +4,7 @@ import StatCard from '../components/StatCard';
 import GeographicMap, { FocusTarget } from '../components/GeographicMap';
 import ListenLog from '../components/ListenLog';
 import PredictiveSection from '../components/PredictiveSection';
+import HomepageSectionAnalytics from './HomepageSectionAnalytics';
 import RecentListensChart from '../components/RecentListensChart';
 import { Globe2, PlayCircle, Heart, Smartphone, Monitor, Loader2, Radio } from 'lucide-react';
 import { toast } from 'sonner';
@@ -224,6 +225,7 @@ const Analytics: React.FC = () => {
       </div>
 
       <PredictiveSection data={data as any} />
+      <HomepageSectionAnalytics />
     </div>
   );
 };

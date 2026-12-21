@@ -6,7 +6,7 @@ export const getAdminToken = () => sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''
 
 type AdminOp =
   | 'list' | 'insert' | 'update' | 'delete' | 'stats'
-  | 'storage.signedUploadUrl' | 'ads.settings' | 'ads.report';
+  | 'storage.signedUploadUrl' | 'ads.settings' | 'ads.report' | 'homepage.analytics';
 
 export type AdminTable =
   | 'songs' | 'events' | 'merch' | 'donations'

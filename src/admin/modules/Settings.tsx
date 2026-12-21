@@ -1,5 +1,6 @@
 import { DEFAULT_MUSIC_SHARE_MESSAGE, getMusicShareMessage, MUSIC_SHARE_MESSAGE_MAX } from '@/utils/shareUtils';
 import AccessSettings from './AccessSettings';
+import HomepageSectionManagement from './HomepageSectionManagement';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, ImageIcon, Loader2, Save } from 'lucide-react';
@@ -24,6 +25,8 @@ interface Profile {
   location: string;
   footer_text: string;
   share_message: string;
+  homepage_music_mode?: 'next_up' | 'instagram';
+  instagram_song_ids?: string[];
   detailed_bio: string;
   artist_image_url: string | null;
   mailing_modal_enabled: boolean;
@@ -59,6 +62,7 @@ function normalize(row: Profile): Profile {
     id: row.id, bio: row.bio ?? '', socials: row.socials ?? {}, frontend_sections: sections,
     logo_url: row.logo_url ?? null, location: row.location ?? '', footer_text: row.footer_text ?? '',
     share_message: row.share_message ?? '',
+    homepage_music_mode: row.homepage_music_mode, instagram_song_ids: row.instagram_song_ids,
     detailed_bio: row.detailed_bio ?? '', artist_image_url: row.artist_image_url ?? null,
     mailing_modal_enabled: row.mailing_modal_enabled ?? true, mailing_required: row.mailing_required ?? false,
     support_fund_enabled: row.support_fund_enabled ?? true, stripe_payment_link: row.stripe_payment_link ?? null,
@@ -222,7 +226,12 @@ export default function Settings() {
           </div>
         </Panel>
       </TabsContent>
-      <TabsContent value="site" className="grid gap-4 pt-2 data-[state=inactive]:hidden lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <TabsContent value="site" forceMount className="grid gap-4 pt-2 data-[state=inactive]:hidden lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <HomepageSectionManagement key={profile.id} profileId={profile.id}
+          initial={profile.homepage_music_mode && Array.isArray(profile.instagram_song_ids) ? {
+            homepage_music_mode: profile.homepage_music_mode, instagram_song_ids: profile.instagram_song_ids,
+          } : null}
+          visible={!profile.frontend_sections.includes('!next_up')} />
         <Panel title="Homepage sections" help="Reorder the sections under the player, or switch off sections you don’t want to show. This never deletes their content.">
           <ol className="space-y-2">{homepageSections(profile.frontend_sections).map((raw, index) => {
             const key = baseKey(raw);

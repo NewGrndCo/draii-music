@@ -1,12 +1,16 @@
 
-import React, { memo, useEffect, useState } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { Song } from '../../data/musicData';
-import { Heart, AudioLines } from 'lucide-react';
+import { Heart, AudioLines, Instagram } from 'lucide-react';
+import type { HomepageMusicMode } from '@/hooks/useHomepageMusic';
 import { cn } from '@/lib/utils';
 
 interface NextUpSongsProps {
   nextSongs: Song[];
-  onSelectSong: (song: Song) => void;
+  onSelectSong?: (song: Song) => void;
+  mode?: HomepageMusicMode;
+  onImpression?: (mode: HomepageMusicMode) => void;
+  previewOnly?: boolean;
   horizontalMode?: boolean;
   openLibrary?: () => void;  // Prop to open library
 }
@@ -18,30 +22,32 @@ export const MusicLibraryButton = ({ onOpen }: { onOpen: () => void }) => (
 );
 
 const NextUpSongs: React.FC<NextUpSongsProps> = ({ 
-  nextSongs, 
+  nextSongs,
+  mode = 'next_up',
+  onImpression,
+  previewOnly = false,
   onSelectSong, 
   horizontalMode = false,
   openLibrary
 }) => {
-  const [displaySongs, setDisplaySongs] = useState<Song[]>([]);
-
-
-
-  // Update songs to display based on fullscreen mode and nextSongs
+  const displaySongs = openLibrary ? nextSongs.slice(0, horizontalMode ? 6 : 5) : nextSongs;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const Row = previewOnly ? 'div' : 'button';
   useEffect(() => {
-    if (openLibrary) {
-      // When openLibrary is available, we only show a short preview (3-6 songs)
-      const songCount = horizontalMode ? 6 : 5;
-      setDisplaySongs(
-        nextSongs.length > 0 ? 
-        nextSongs.slice(0, Math.min(songCount, Math.max(3, nextSongs.length))) : 
-        []
-      );
-    } else {
-      // If openLibrary is not provided, show all nextSongs
-      setDisplaySongs(nextSongs);
-    }
-  }, [nextSongs, horizontalMode, openLibrary]);
+    const element = heading.current;
+    if (!element || !onImpression || !displaySongs.length || !('IntersectionObserver' in window)) return;
+    let observed = false;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < 0.5 || document.hidden) return;
+      observed = true;
+      observer.disconnect();
+      onImpression(mode);
+    }, { threshold: 0.5 });
+    const refresh = () => { if (!document.hidden && !observed) { observer.unobserve(element); observer.observe(element); } };
+    observer.observe(element);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', refresh); };
+  }, [mode, onImpression, displaySongs.length]);
   
   // Format numbers for display with k/M suffix
   const formatCount = (count: number) => {
@@ -59,18 +65,18 @@ const NextUpSongs: React.FC<NextUpSongsProps> = ({
   return (
     <div className={cn("mt-2 mb-4")}>
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-xs uppercase text-white font-medium">
-          Next Up
+        <h3 ref={heading} className="flex min-w-0 items-center gap-1.5 text-xs uppercase text-white font-medium">
+          {mode === 'instagram' && <Instagram aria-hidden="true" size={14} className="shrink-0" />}
+          {mode === 'instagram' ? 'Heard on Instagram' : 'Next Up'}
         </h3>
         {openLibrary && <MusicLibraryButton onOpen={openLibrary} />}
       </div>
       {/* List layout for normal mode with glass effect */}
       <div className="space-y-1">
         {displaySongs.map((song) => (
-          <div 
+          <Row {...(!previewOnly && { type: 'button', onClick: () => onSelectSong?.(song) })}
             key={song.id}
-            className="flex items-center space-x-2 p-2 rounded-lg bg-white/5 backdrop-blur-sm cursor-pointer hover:bg-white/10 transition-colors border border-white/5"
-            onClick={() => onSelectSong(song)}
+            className="flex w-full text-left items-center space-x-2 p-2 rounded-lg bg-white/5 backdrop-blur-sm cursor-pointer hover:bg-white/10 transition-colors border border-white/5"
           >
             <div className="relative">
               <img 
@@ -95,7 +101,7 @@ const NextUpSongs: React.FC<NextUpSongsProps> = ({
                 <span>{formatCount(song.likesCount || 0)}</span>
               </div>
             </div>
-          </div>
+          </Row>
         ))}
       </div>
     </div>

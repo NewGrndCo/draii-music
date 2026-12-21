@@ -78,6 +78,12 @@ Deno.serve(async (req) => {
     if (cfg.error || !cfg.data) return json({ error: "Access service unavailable" }, 503);
     if (await verifyAccess(SERVICE_ROLE, token, cfg.data) !== "owner") return json({ error: "Unauthorized" }, 401);
 
+    if (op === "homepage.analytics") {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString();
+      const { data, error } = await sb.rpc("homepage_analytics_report", { p_from: since });
+      return error ? json({ error: "Homepage analytics could not be loaded." }, 503) : json({ data });
+    }
+
     if (op === "ads.settings") {
       const q = sb.from("ad_settings");
       const res = payload

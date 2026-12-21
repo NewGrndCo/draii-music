@@ -13,6 +13,9 @@ import ArtistAbout from './ArtistAbout';
 import TrendingSongs from './TrendingSongs';
 import { useArtistProfile } from '@/hooks/useArtistProfile';
 import { useLivePresence } from '@/hooks/useLivePresence';
+import { useLocation } from 'react-router-dom';
+import { trackHomepage } from '@/lib/homepageAnalytics';
+import type { HomepageMusicMode } from '@/hooks/useHomepageMusic';
 import { playbackStatus } from '@/lib/livePlayback';
 
 const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) => {
@@ -22,10 +25,12 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
     formatTime, toggleLike, togglePlayPause,
     toggleRepeat, playNextSong, playPreviousSong, skipForward,
     skipBackward, seekTo, handleVolumeChange, toggleLayout,
-    handleSelectSong, openLibrary, albums
+    handleSelectSong, openLibrary, albums, homepageMusicMode, homepageMusicConfirmed, instagramSongs, selectHomepageSong
   } = usePlayer();
 
   const { profile } = useArtistProfile();
+  const isHomepage = useLocation().pathname === '/';
+  const impression = React.useCallback((mode: HomepageMusicMode) => trackHomepage({ event: 'impression', mode }), []);
   const allSongs = React.useMemo(() => albums.flatMap((a) => a.songs || []), [albums]);
   // Track this listener as live for the admin dashboard, including now-playing
   useLivePresence(!!currentSong, currentSong ? {
@@ -63,8 +68,10 @@ const PlayerContentView: React.FC<{ unavailable: boolean }> = ({ unavailable }) 
         return (
           <React.Fragment key="next_up">
             <NextUpSongs
-              nextSongs={nextSongs}
-              onSelectSong={handleSelectSong}
+              mode={isHomepage ? homepageMusicMode : 'next_up'}
+              nextSongs={isHomepage && homepageMusicMode === 'instagram' ? instagramSongs : nextSongs}
+              onSelectSong={isHomepage ? (song) => selectHomepageSong(song, homepageMusicMode) : handleSelectSong}
+              onImpression={isHomepage && homepageMusicConfirmed ? impression : undefined}
               horizontalMode={horizontalMode}
               openLibrary={showMusicLibrary}
             />

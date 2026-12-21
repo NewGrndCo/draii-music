@@ -231,7 +231,9 @@ export type Database = {
           detailed_bio: string | null
           footer_text: string | null
           frontend_sections: NonNullable<Json>
+          homepage_music_mode: string
           id: string
+          instagram_song_ids: string[]
           location: string | null
           logo_url: string | null
           mailing_modal_enabled: boolean
@@ -251,7 +253,9 @@ export type Database = {
           detailed_bio?: string | null
           footer_text?: string | null
           frontend_sections?: NonNullable<Json>
+          homepage_music_mode?: string
           id?: string
+          instagram_song_ids?: string[]
           location?: string | null
           logo_url?: string | null
           mailing_modal_enabled?: boolean
@@ -270,7 +274,9 @@ export type Database = {
           detailed_bio?: string | null
           footer_text?: string | null
           frontend_sections?: NonNullable<Json>
+          homepage_music_mode?: string
           id?: string
+          instagram_song_ids?: string[]
           location?: string | null
           logo_url?: string | null
           mailing_modal_enabled?: boolean

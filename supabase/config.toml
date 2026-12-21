@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.advertisements]
 verify_jwt = false
+
+[functions.homepage-analytics]
+verify_jwt = false

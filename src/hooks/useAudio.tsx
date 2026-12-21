@@ -43,6 +43,7 @@ export const useAudio = () => {
   return useMemo(() => ({
     currentSong,
     playerState,
+    audioRef,
     playSong,
     togglePlayPause,
     requestPlayback,
