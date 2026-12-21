@@ -16,6 +16,7 @@ const Revenue     = lazy(() => import('@/admin/modules/Revenue'));
 const Advertising = lazy(() => import('@/admin/modules/Advertising'));
 const AdAnalytics = lazy(() => import('@/admin/modules/AdvertisementAnalytics'));
 const Campaigns   = lazy(() => import('@/admin/modules/Campaigns'));
+const Visualizer  = lazy(() => import('@/admin/modules/VisualizerStudio'));
 
 const Fallback = () => (
   <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
@@ -61,6 +62,7 @@ const Admin: React.FC = () => {
             </Tabs>
           </div>
         )}
+        {tab === 'visualizer' && <Visualizer />}
         {tab === 'artists'    && <Artists />}
         {tab === 'genres'     && <Genres />}
         {tab === 'analytics'  && <div className="space-y-4"><Analytics /><AdAnalytics /></div>}

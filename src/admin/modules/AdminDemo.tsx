@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 const areas: Record<string, { name: string; help: string; sections: string[]; action?: string }> = {
   dashboard: { name: 'Dashboard', help: 'See your site activity and find the tools you use most.', sections: ['Recent activity', 'Top tracks', 'Geographic listenership'] },
   music: { name: 'Music', help: 'Upload tracks, manage metadata, and organize projects.', sections: ['Songs', 'Releases'], action: 'Upload song' },
+  visualizer: { name: 'Visualizer Studio', help: 'Turn catalog songs into social-ready MP4 visualizers.', sections: ['Song selection', 'Preview & export'], action: 'Export MP4' },
   artists: { name: 'Artists', help: 'Manage collaborators and artist credits.', sections: ['Artist directory'], action: 'Add artist' },
   genres: { name: 'Genres', help: 'Organize your catalog with genre labels.', sections: ['Genre directory'], action: 'Add genre' },
   analytics: { name: 'Analytics', help: 'Understand how people find and listen to your music.', sections: ['Live listeners', 'Listening activity', 'Geographic listenership', 'Listen log', 'Traffic sources', 'Advertisement Analytics'] },
